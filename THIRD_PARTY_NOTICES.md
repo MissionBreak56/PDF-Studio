@@ -1,7 +1,6 @@
 # Third-party notices
 
-PDF Tools is MIT-licensed ([LICENSE](LICENSE)). It is built on the open-source projects and assets below, each used under
-its own licence. Thank you to everyone who makes and maintains them.
+O PDF Studio inclui o aviso de licença MIT em [LICENSE](LICENSE) e utiliza os projetos e recursos de código aberto abaixo, cada um sob sua própria licença. Agradecemos a todas as pessoas que desenvolvem e mantêm essas dependências.
 
 ## Libraries
 

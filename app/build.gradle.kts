@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-  namespace = "com.sammyi57.pdftools"
+  namespace = "com.pdfstudio.app"
   compileSdk = 36
   compileSdkExtension = 19 // Jetpack PDF 1.0.0-alpha18 builds against the PDF APIs added in SDK extension 19
 

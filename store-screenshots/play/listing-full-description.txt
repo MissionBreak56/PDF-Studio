@@ -1,47 +1,45 @@
-Scan, merge, split, sign and compress PDFs, right on your phone. PDF Tools packs 24 tools and a document scanner into one free app with no ads, no sign-up and no tracking.
+O PDF Studio reúne ferramentas para digitalizar, organizar, editar e gerenciar documentos PDF diretamente no Android. A interface é totalmente em português brasileiro, com modo escuro fixo e processamento local.
 
-EVERYTHING STAYS ON YOUR PHONE
-Every tool runs on your device, so your documents stay in the app's private storage. Works offline, even in airplane mode..
+PRIVACIDADE E CONTROLE
+Os documentos são processados no próprio aparelho e permanecem no armazenamento privado do aplicativo até que você escolha exportá-los ou compartilhá-los. O app não exige conta e não exibe anúncios. A internet é utilizada para consultar atualizações no repositório oficial.
 
-SCAN DOCUMENTS
-• Camera scanner that finds the page edges for you, with auto or manual capture
-• Front or back camera, flash, and import from your gallery
-• Documents, books, ID cards (front and back on one page), business cards and whiteboards
-• Crop, rotate, filters, brightness and contrast, plus cleanup and markup brushes in any colour
-• Searchable scans: text recognition runs on your phone, so you can search and copy the words
+SCANNER DE DOCUMENTOS
+• Digitalize usando a câmera com detecção de bordas e captura automática ou manual.
+• Use câmera frontal ou traseira, flash ou importe imagens do dispositivo.
+• Digitalize documentos, livros, cartões de identificação, cartões de visita e quadros.
+• Ajuste recorte, rotação, filtros, brilho e contraste.
+• Aplique limpeza e marcações nas páginas.
+• Use OCR local para pesquisar e copiar o texto das digitalizações.
 
-COMBINE AND SPLIT
-• Merge PDFs and reorder files before merging
-• Alternate and mix pages from several PDFs
-• Split by page, by ranges, by a phrase, by bookmarks, in half, or by file size
-• Bundle PDFs into a ZIP
+COMBINAR E DIVIDIR
+• Una vários PDFs e organize a ordem dos arquivos.
+• Alterne e misture páginas de documentos diferentes.
+• Divida por páginas, intervalos, texto, marcadores, metade ou tamanho.
+• Agrupe arquivos PDF em um ZIP.
 
-ARRANGE PAGES
-• Reorder, rotate or delete pages
-• Rotate and flip PDFs
-• Put 2, 4, 6, 9 or 16 pages on one sheet
-• Crop pages or resize them to A4, A5, Letter or Legal
+ORGANIZAR PÁGINAS
+• Reordene, gire ou exclua páginas.
+• Gire e espelhe documentos.
+• Coloque várias páginas em uma folha.
+• Recorte e redimensione páginas para formatos comuns.
 
-SIGN, FILL AND MARK UP
-• Fill and sign: type on a form and place your own drawn signature or a picture
-• Add a watermark or page numbers
-• Redact: black out private details for good, so they can't be copied or uncovered
-• Edit a PDF's title, author, subject and keywords
+PREENCHER, ASSINAR E EDITAR
+• Preencha formulários e insira assinaturas desenhadas ou imagens.
+• Adicione marcas d'água e numeração de páginas.
+• Oculte informações sensíveis por meio de tarja definitiva.
+• Edite título, autor, assunto e palavras-chave do PDF.
 
-COMPRESS AND PROTECT
-• Compress PDFs by level, or squeeze a file to fit under a size you choose
-• Make scanned PDFs searchable with OCR
-• Set a password on a PDF, or remove one you know
+COMPRIMIR E PROTEGER
+• Comprima por nível ou tente atingir um tamanho escolhido.
+• Torne digitalizações pesquisáveis com OCR.
+• Defina uma senha ou remova uma senha conhecida.
 
-MORE
-• Built-in PDF viewer on supported phones: zoom, select and copy text, search, page thumbnails and jump to page
-• Workflow builder: chain tools together and run them on one or many PDFs
-• Preview a result before you save it, and pin your favourite tools to the top
-• Folders, search, rename and share
-• Save as Word or JPEG
-• Dark theme; interface exclusively in Brazilian Portuguese
+ARQUIVOS E LEITURA
+• Visualizador integrado de PDF nos aparelhos compatíveis.
+• Amplie, pesquise, selecione e copie texto.
+• Gerencie pastas e arquivos: pesquise, renomeie, mova, compartilhe e salve cópias no dispositivo.
+• Exporte documentos para Word ou JPEG e visualize arquivos DOCX no próprio PDF Studio.
+• Monte fluxos de trabalho para encadear ferramentas.
+• Visualize resultados antes de salvar e fixe ferramentas favoritas.
 
-FREE AND PRIVATE
-No ads. No account. No analytics. The app collects nothing; the source code is open on GitHub.
-
-Questions or ideas? Use Send feedback in Settings.
+PDF Studio: documentos sob seu controle, direto no Android.

@@ -45,7 +45,7 @@
       </intent-filter>
     </activity>
 
-    <!-- Makes PDF Tools an option in "Open with" and the share sheet for PDFs. Off until MainActivity turns it on, and only
+    <!-- Makes PDF Studio an option in "Open with" and the share sheet for PDFs. Off until MainActivity turns it on, and only
          on phones where the in-app viewer works: without the viewer there would be nothing to open them in. -->
     <activity-alias
       android:name=".PdfHandler"
