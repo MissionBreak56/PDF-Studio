@@ -1,0 +1,34 @@
+name: Sugerir funcionalidade
+description: Proponha uma melhoria para o PDF Studio.
+title: "[IDEIA] "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qual problema a ideia resolve?
+      description: Explique a necessidade ou dificuldade atual.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solução proposta
+      description: Descreva como a funcionalidade deveria funcionar.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas
+      description: Outras formas de resolver o mesmo problema.
+    validations:
+      required: false
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto adicional
+      description: Exemplos de uso ou limitações relevantes. Não inclua documentos pessoais.
+    validations:
+      required: false
