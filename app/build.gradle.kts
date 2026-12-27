@@ -111,7 +111,7 @@ dependencies {
   // The in-app viewer: Jetpack's PDF viewer with text selection, search, zoom and links.
   // It requires Android 12 with the PDF system update; older phones use the compatible fallback viewer.
   implementation("androidx.pdf:pdf-compose:1.0.0-alpha18")
-  implementation("androidx.pdf:pdf-document-service:1.0.0-alpha18")
+  implementation("androidx.pdf:pdf-document-service:1.0.0-beta01")
 
   testImplementation("junit:junit:4.13.2")
   androidTestImplementation("androidx.test:runner:1.7.0")
