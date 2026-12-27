@@ -87,3 +87,7 @@ Consulte o [histórico de alterações](CHANGELOG.md) antes de atualizar. Para r
 ## Licenças
 
 O projeto utiliza bibliotecas de terceiros. Consulte `THIRD_PARTY_NOTICES.md` e `LICENSE` para os avisos e condições de distribuição aplicáveis.
+
+## Testes manuais
+
+O roteiro de validação em aparelho físico está em [docs/TESTES-MANUAIS.md](docs/TESTES-MANUAIS.md). Ele cobre importação, leitura, edição, preservação dos originais, exportação, DOCX, scanner, OCR e recuperação após interrupções. Registre os resultados antes de considerar uma versão pronta para distribuição.
