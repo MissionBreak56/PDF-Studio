@@ -11,24 +11,24 @@ android {
   compileSdkExtension = 19 // Jetpack PDF 1.0.0-alpha18 builds against the PDF APIs added in SDK extension 19
 
   defaultConfig {
-    // Same id and storage layout as the Expo app, so this build installs over it and keeps its files and scans.
+    // Preserve the application ID and storage layout so upgrades keep existing documents and scans.
     applicationId = "com.pdfstudio.app"
     minSdk = 24
     targetSdk = 36
     versionCode = 5
     versionName = "3.0.1"
-    // OpenCV ships a native lib per ABI; one keeps the APK small. `-PallAbis` (the release workflow) builds an APK per
-    // ABI plus a universal one instead.
+    // OpenCV ships a native lib per ABI; one keeps the APK small. `-PallAbis` builds per-ABI APKs plus a universal one.
     if (!project.hasProperty("allAbis")) ndk { abiFilters += "arm64-v8a" }
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
   signingConfigs {
-    // The Expo build's debug key, so a debug build replaces the installed app instead of failing on a signature mismatch.
+    // Keep the existing debug key to preserve upgrade compatibility with installed development builds.
     getByName("debug") {
       if (file("debug.keystore").exists()) storeFile = file("debug.keystore")
     }
-    // Your upload key, kept out of the repo in ~/.gradle/gradle.properties (same properties the Expo build read).
+    // Release signing credentials stay outside the repository in ~/.gradle/gradle.properties.
+    // The existing property names are retained for compatibility with local release configurations.
     val store = findProperty("PDF_TOOLS_UPLOAD_STORE_FILE") as String?
     if (store != null) create("release") {
       storeFile = file(store)
@@ -39,8 +39,7 @@ android {
   }
 
   buildTypes {
-    // `-PsideBySide` installs the debug build (and its on-device tests) next to the real app instead of over it, so a
-    // test run never touches its files: ./gradlew :app:connectedDebugAndroidTest -PsideBySide
+    // `-PsideBySide` installs the debug build and its tests separately, preserving data in the main app.
     debug {
       if (project.hasProperty("sideBySide")) applicationIdSuffix = ".test"
     }
@@ -109,8 +108,8 @@ dependencies {
   implementation("com.tom-roush:pdfbox-android:2.0.27.0")
   implementation("com.google.mlkit:text-recognition:16.0.1")
 
-  // The in-app viewer: Jetpack's PDF viewer (the system PDF viewer engine) with text selection, search, zoom and links.
-  // It needs Android 12 with the PDF system update; older phones keep opening PDFs in their own viewer.
+  // The in-app viewer: Jetpack's PDF viewer with text selection, search, zoom and links.
+  // It requires Android 12 with the PDF system update; older phones use the compatible fallback viewer.
   implementation("androidx.pdf:pdf-compose:1.0.0-alpha18")
   implementation("androidx.pdf:pdf-document-service:1.0.0-alpha18")
 
