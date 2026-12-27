@@ -2,29 +2,19 @@ package com.sammyi57.pdftools
 
 import android.app.Activity
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -44,10 +34,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import android.os.Build
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -65,11 +52,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
@@ -84,7 +66,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
-import java.io.File
 
 // ── Navigation ──────────────────────────────────────────────────────────────
 
@@ -100,6 +81,10 @@ class Nav(private val controller: NavHostController) {
 
   fun viewer(path: String, name: String) {
     controller.navigate(ViewerRoute(path, name)) { launchSingleTop = true }
+  }
+
+  fun word(path: String, name: String) {
+    controller.navigate(DocxRoute(path, name)) { launchSingleTop = true }
   }
 
   /** Swaps the open viewer for another file (a marked-up copy), so back still leads where it did. */
@@ -125,30 +110,18 @@ class Nav(private val controller: NavHostController) {
   }
 
   fun show(t: Tab) {
-    controller.popBackStack(MainRoute, inclusive = false)
+    if (tab == t && controller.currentDestination?.hasRoute<MainRoute>() == true) return
+    // While already on the tab host, switching tabs is just state: don't run a redundant back-stack pop.
+    if (controller.currentDestination?.hasRoute<MainRoute>() != true) {
+      controller.popBackStack(MainRoute, inclusive = false)
+    }
     tab = t
   }
 }
 
 val LocalNav = staticCompositionLocalOf<Nav> { error("No navigation") }
-private val LocalShared = compositionLocalOf<SharedTransitionScope?> { null }
-private val LocalAnim = compositionLocalOf<AnimatedVisibilityScope?> { null }
-
 /** Room the floating tab bar (and the resume bar over it) takes at the bottom of a tab. */
 val LocalBottomRoom = compositionLocalOf { 40.dp }
-
-/** The tool's artwork flies between the list row and the tool screen's header. */
-@Composable
-fun Modifier.sharedArt(id: String): Modifier {
-  val shared = LocalShared.current ?: return this
-  val anim = LocalAnim.current ?: return this
-  return with(shared) {
-    this@sharedArt.sharedElement(
-      rememberSharedContentState("art-$id"), anim,
-      boundsTransform = { _, _ -> spring(0.82f, Spring.StiffnessMediumLow) },
-    )
-  }
-}
 
 private val Emph = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
@@ -156,16 +129,9 @@ private val Emph = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 @Composable
 fun App() {
-  val dark = when (ThemeState.pref) {
-    ThemePref.System -> isSystemInDarkTheme()
-    ThemePref.Light -> false
-    ThemePref.Dark -> true
-  }
+  val dark = true
   val view = LocalView.current
-  val palette = if (ThemeState.wallpaper && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-    val ctx = view.context
-    remember(dark, ctx) { wallpaperPalette(if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx), dark) }
-  } else if (dark) DarkPalette else LightPalette
+  val palette = DarkPalette
   LaunchedEffect(palette) {
     val window = (view.context as Activity).window
     window.decorView.setBackgroundColor(palette.bg.toArgb()) // what shows between screens follows the theme
@@ -184,56 +150,50 @@ fun App() {
 private fun Root() {
   val controller = rememberNavController()
   val nav = remember { Nav(controller) }
-  var agreed by remember { mutableStateOf(Terms.accepted()) } // read before the first frame: no flash of the terms
   DisposableEffect(nav) {
     Viewer.open = { path, name -> nav.viewer(path, name) }
-    onDispose { Viewer.open = null }
-  }
-  // A PDF opened from another app waits behind the terms screen, then opens in the viewer.
-  val incoming = Incoming.uri
-  LaunchedEffect(incoming, agreed) {
-    if (incoming == null || !agreed) return@LaunchedEffect
-    // Cleared last: it's this effect's key, so clearing it first would cancel the copy half way.
-    importIncoming(incoming)?.let { nav.viewer(it.path, it.name) }
-    Incoming.uri = null
-  }
-  SharedTransitionLayout(Modifier.fillMaxSize().background(c.bg)) {
-    val shared = this
-    Box(Modifier.fillMaxSize()) {
-      CompositionLocalProvider(LocalNav provides nav, LocalShared provides shared) {
-        NavHost(
-          controller, MainRoute, Modifier.fillMaxSize(),
-          enterTransition = { slideInHorizontally(tween(420, easing = Emph)) { it / 4 } + fadeIn(tween(260)) },
-          exitTransition = {
-            if (targetState.destination.hasRoute<ScanRoute>()) ExitTransition.KeepUntilTransitionsFinished
-            else slideOutHorizontally(tween(420, easing = Emph)) { -it / 8 } + fadeOut(tween(420), 0.4f)
-          },
-          popEnterTransition = {
-            if (initialState.destination.hasRoute<ScanRoute>()) EnterTransition.None
-            else slideInHorizontally(tween(380, easing = Emph)) { -it / 8 } + fadeIn(tween(380), 0.4f)
-          },
-          popExitTransition = { slideOutHorizontally(tween(320, easing = Emph)) { it / 3 } + fadeOut(tween(220)) },
-        ) {
-          composable<MainRoute> { CompositionLocalProvider(LocalAnim provides this) { MainShell() } }
-          composable<ToolRoute> { entry ->
-            val r = entry.toRoute<ToolRoute>()
-            CompositionLocalProvider(LocalAnim provides this) { ToolScreen(r.id, r.resume) }
-          }
-          // The scanner comes up over everything, sliding in from the bottom like a native camera sheet.
-          composable<ScanRoute>(
-            enterTransition = { slideInVertically(tween(440, easing = Emph)) { it } },
-            popExitTransition = { slideOutVertically(tween(340, easing = Emph)) { it } },
-          ) { entry -> Scanner(entry.toRoute<ScanRoute>().id.ifEmpty { null }) }
-          composable<ViewerRoute> { entry -> entry.toRoute<ViewerRoute>().let { PdfViewerScreen(it.path, it.name) } }
-        }
-      }
-      // Over the navigator, never instead of it: the app is already up behind it, so accepting just lifts this away.
-      AnimatedVisibility(!agreed, enter = fadeIn(), exit = fadeOut(tween(260)) + slideOutVertically(tween(320)) { it / 6 }) {
-        BackHandler { } // back must not skip the gate
-        Consent(onAccept = { Terms.accept(); agreed = true })
-      }
+    WordViewer.open = { path, name -> nav.word(path, name) }
+    onDispose {
+      Viewer.open = null
+      WordViewer.open = null
     }
   }
+  val incoming = Incoming.uri
+  LaunchedEffect(incoming) {
+    if (incoming == null) return@LaunchedEffect
+    importIncoming(incoming)?.let { file ->
+      if (file.name.endsWith(".docx", ignoreCase = true)) nav.word(file.path, file.name)
+      else nav.viewer(file.path, file.name)
+    }
+    Incoming.uri = null
+  }
+  CompositionLocalProvider(LocalNav provides nav) {
+    NavHost(
+        controller, MainRoute, Modifier.fillMaxSize(),
+        enterTransition = { slideInHorizontally(tween(95, easing = Emph)) { it / 4 } + fadeIn(tween(80)) },
+        exitTransition = {
+          if (targetState.destination.hasRoute<ScanRoute>()) ExitTransition.KeepUntilTransitionsFinished
+          else slideOutHorizontally(tween(95, easing = Emph)) { -it / 8 } + fadeOut(tween(160), 0.4f)
+        },
+        popEnterTransition = {
+          if (initialState.destination.hasRoute<ScanRoute>()) EnterTransition.None
+          else slideInHorizontally(tween(90, easing = Emph)) { -it / 8 } + fadeIn(tween(150), 0.4f)
+        },
+        popExitTransition = { slideOutHorizontally(tween(85, easing = Emph)) { it / 3 } + fadeOut(tween(75)) },
+      ) {
+        composable<MainRoute> { MainShell() }
+        composable<ToolRoute> { entry ->
+          val r = entry.toRoute<ToolRoute>()
+          ToolScreen(r.id, r.resume)
+        }
+        composable<ScanRoute>(
+          enterTransition = { slideInVertically(tween(95, easing = Emph)) { it } },
+          popExitTransition = { slideOutVertically(tween(85, easing = Emph)) { it } },
+        ) { entry -> Scanner(entry.toRoute<ScanRoute>().id.ifEmpty { null }) }
+        composable<ViewerRoute> { entry -> entry.toRoute<ViewerRoute>().let { PdfViewerScreen(it.path, it.name) } }
+        composable<DocxRoute> { entry -> entry.toRoute<DocxRoute>().let { DocxViewerScreen(it.path, it.name) } }
+      }
+    }
 }
 
 // ── Tabs ────────────────────────────────────────────────────────────────────
@@ -245,37 +205,28 @@ private fun MainShell() {
   val draft = Drafts.current
   val draftTool = draft?.let { toolById(it.tool) }
   val holder = rememberSaveableStateHolder()
-  val haze = rememberHazeState() // the tabs are what the bar blurs as they scroll under it
   LaunchedEffect(Unit) { Updates.check() } // a newer GitHub release puts a dot on Settings
   Box(Modifier.fillMaxSize().background(c.bg)) {
     CompositionLocalProvider(LocalBottomRoom provides if (draftTool != null) 180.dp else 112.dp) {
-      AnimatedContent(
-        nav.tab, Modifier.hazeSource(haze), label = "tab",
-        // Slides the way the tab bar reads: a tab to the right comes in from the right and pushes this one left.
-        transitionSpec = {
-          val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
-          (slideInHorizontally(tween(340, easing = Emph)) { it * dir / 3 } + fadeIn(tween(240, 40))) togetherWith
-            (slideOutHorizontally(tween(340, easing = Emph)) { -it * dir / 3 } + fadeOut(tween(160)))
-        },
-      ) { t ->
-        holder.SaveableStateProvider(t.name) {
-          when (t) {
-            Tab.Tools -> Home()
-            Tab.Files -> FilesTab()
-            Tab.Settings -> SettingsTab()
-          }
+      // Tabs change immediately. SaveableStateProvider retains each tab's scroll/search state without
+      // composing the outgoing and incoming screens together for an animated transition.
+      holder.SaveableStateProvider(nav.tab.name) {
+        when (nav.tab) {
+          Tab.Tools -> Home()
+          Tab.Files -> FilesTab()
+          Tab.Settings -> SettingsTab()
         }
       }
     }
     Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp)) {
       AnimatedVisibility(
         draftTool != null,
-        enter = slideInVertically(spring(0.75f, Spring.StiffnessMediumLow)) { it } + fadeIn(),
+        enter = slideInVertically(tween(95)) { it } + fadeIn(),
         exit = slideOutVertically { it } + fadeOut(),
       ) {
         if (draft != null && draftTool != null) ResumeBar(draftTool, draft.files.size)
       }
-      NavPill(haze)
+      NavPill()
     }
   }
   // Shown back on the tabs rather than over a tool, so it never interrupts the job that triggered it.
@@ -316,7 +267,7 @@ private fun ResumeBar(tool: Tool, files: Int) {
 // The floating pill from the reference, in frosted glass: the page blurs behind it and a wide orange capsule slides to
 // the open tab. The camera is one more icon in the row; it opens the scanner instead of a tab, so it never lights up.
 @Composable
-private fun NavPill(haze: HazeState) {
+private fun NavPill() {
   val nav = LocalNav.current
   val slots = listOf<Pair<Tab?, Int>>(Tab.Tools to I.viewGridOutline, null to I.cameraPlusOutline, Tab.Files to I.folderOutline, Tab.Settings to I.cogOutline)
   val labels = listOf(
@@ -325,31 +276,26 @@ private fun NavPill(haze: HazeState) {
   )
   val pill = CircleShape
   val glass = c.panel
-  // Black Cherry glass: enough colour to read over warm paper, see-through enough to show the blur.
-  val glassAlpha = if (c.dark) 0.55f else 0.68f
+  // Solid translucent surface avoids a live backdrop blur on lower-powered phones.
+  val glassAlpha = if (c.dark) 0.96f else 0.94f
   val onActive = c.onAccent
   // A light rim catching the edge of the glass, brighter at the top-left.
   val rim = androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.16f)))
   BoxWithConstraints(
     Modifier.padding(horizontal = 28.dp).fillMaxWidth().height(62.dp).shadow(10.dp, pill, ambientColor = Color.Black, spotColor = Color.Black)
       .clip(pill)
-      .hazeEffect(haze) {
-        blurRadius = 24.dp
-        backgroundColor = glass
-        tints = listOf(HazeTint(glass.copy(alpha = glassAlpha)))
-        noiseFactor = 0.12f
-      }
+      .background(glass.copy(alpha = glassAlpha), pill)
       .border(1.dp, rim, pill).padding(6.dp),
   ) {
     val slot = maxWidth / slots.size
     val capsule = minOf(slot - 4.dp, 76.dp)
     val active = slots.indexOfFirst { it.first == nav.tab }
-    val x by animateDpAsState(slot * active + (slot - capsule) / 2, spring(0.72f, Spring.StiffnessMediumLow), label = "pill")
+    val x = slot * active + (slot - capsule) / 2
     Box(Modifier.offset(x = x).size(capsule, maxHeight).background(c.accent, CircleShape))
     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
       slots.forEachIndexed { i, (tab, glyph) ->
         val on = tab != null && nav.tab == tab
-        val tint by androidx.compose.animation.animateColorAsState(if (on) onActive else c.onPanel.copy(alpha = 0.78f), tween(220), label = "tint")
+        val tint = if (on) onActive else c.onPanel.copy(alpha = 0.78f)
         Box(
           Modifier.width(slot).fillMaxSize().tap(shape = CircleShape, scaleTo = 0.86f, label = labels[i]) { if (tab == null) nav.scan() else nav.show(tab) },
           contentAlignment = Alignment.Center,
@@ -360,25 +306,6 @@ private fun NavPill(haze: HazeState) {
         }
       }
     }
-  }
-}
-
-// ── Terms ───────────────────────────────────────────────────────────────────
-
-// Whether the terms and privacy policy were accepted on this device. Raising VERSION shows them again after an update.
-object Terms {
-  const val VERSION = 2
-  const val UPDATED = "20 October 2026"
-  private val file get() = File(appContext.filesDir, "consent.json") // same file the Expo app used
-
-  fun accepted(): Boolean = try {
-    org.json.JSONObject(file.readText()).optInt("version") == VERSION
-  } catch (_: Exception) {
-    false // never accepted, or unreadable: ask again rather than assume
-  }
-
-  fun accept() {
-    try { file.writeText(org.json.JSONObject().put("version", VERSION).put("at", System.currentTimeMillis()).toString()) } catch (_: Exception) {}
   }
 }
 

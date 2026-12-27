@@ -2,7 +2,10 @@ package com.sammyi57.pdftools
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.view.MotionEvent
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -13,6 +16,7 @@ import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
+import androidx.core.content.ContextCompat
 import androidx.camera.view.PreviewView
 import androidx.lifecycle.LifecycleOwner
 import com.google.zxing.BinaryBitmap
@@ -20,6 +24,8 @@ import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.TimeUnit
 import org.opencv.android.Utils
 import org.opencv.core.Core
 import org.opencv.core.Mat
@@ -39,9 +45,20 @@ class DocCamera(context: Context) {
   }
   private val worker = Executors.newSingleThreadExecutor()
   private var provider: ProcessCameraProvider? = null
+  private var boundCamera: Camera? = null
   private var capture: ImageCapture? = null
   private var frame = 0
   private var lastQr = ""
+
+  init {
+    preview.setOnTouchListener { view, event ->
+      if (event.action == MotionEvent.ACTION_UP) {
+        focusAt(event.x, event.y)
+        view.performClick()
+      }
+      true
+    }
+  }
 
   @Volatile var detecting = true
   @Volatile var qr = false
@@ -69,14 +86,45 @@ class DocCamera(context: Context) {
     val analysis = ImageAnalysis.Builder().setResolutionSelector(ratio).setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
       .also { it.setAnalyzer(worker, ::analyze) }
     p.unbindAll()
-    p.bindToLifecycle(owner, if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA, UseCaseGroup.Builder().addUseCase(previewCase).addUseCase(captureCase).addUseCase(analysis).build())
+    boundCamera = p.bindToLifecycle(owner, if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA, UseCaseGroup.Builder().addUseCase(previewCase).addUseCase(captureCase).addUseCase(analysis).build())
     provider = p
     capture = captureCase
+  }
+
+  /** Tap-to-focus and meter exposure at the point selected in the live preview. */
+  private fun focusAt(x: Float, y: Float) {
+    val camera = boundCamera ?: return
+    if (preview.width <= 0 || preview.height <= 0) return
+    val point = preview.meteringPointFactory.createPoint(x, y)
+    val action = FocusMeteringAction.Builder(point)
+      .setAutoCancelDuration(2, TimeUnit.SECONDS)
+      .build()
+    runCatching { camera.cameraControl.startFocusAndMetering(action) }
+  }
+
+  /** Gives the camera a short AF/AE metering window before a still capture. */
+  private suspend fun focusCenter() {
+    val camera = boundCamera ?: return
+    if (preview.width <= 0 || preview.height <= 0) return
+    val point = preview.meteringPointFactory.createPoint(preview.width / 2f, preview.height / 2f)
+    val action = FocusMeteringAction.Builder(point)
+      .setAutoCancelDuration(2, TimeUnit.SECONDS)
+      .build()
+    // The camera may not expose autofocus (some front lenses are fixed-focus); keep capture usable either way.
+    val future = runCatching { camera.cameraControl.startFocusAndMetering(action) }.getOrNull() ?: return
+    withTimeoutOrNull(900) {
+      suspendCancellableCoroutine { continuation ->
+        future.addListener({
+          if (continuation.isActive) continuation.resume(runCatching { future.get().isFocusSuccessful }.getOrDefault(false))
+        }, ContextCompat.getMainExecutor(preview.context))
+      }
+    }
   }
 
   fun release() {
     provider?.unbindAll()
     provider = null
+    boundCamera = null
     capture = null
     worker.shutdown()
   }
@@ -108,40 +156,53 @@ class DocCamera(context: Context) {
       // Color, not just luminance: many page/table edges are a color change more than a brightness change.
       val bmp = it.toBitmap()
       val rgb = Mat()
-      Utils.bitmapToMat(bmp, rgb)
-      bmp.recycle()
-      Imgproc.cvtColor(rgb, rgb, Imgproc.COLOR_RGBA2RGB)
-      when (it.imageInfo.rotationDegrees) { // analysis frames arrive sensor-rotated; detect on the upright view
-        90 -> Core.rotate(rgb, rgb, Core.ROTATE_90_CLOCKWISE)
-        180 -> Core.rotate(rgb, rgb, Core.ROTATE_180)
-        270 -> Core.rotate(rgb, rgb, Core.ROTATE_90_COUNTERCLOCKWISE)
+      try {
+        Utils.bitmapToMat(bmp, rgb)
+        Imgproc.cvtColor(rgb, rgb, Imgproc.COLOR_RGBA2RGB)
+        when (it.imageInfo.rotationDegrees) { // analysis frames arrive sensor-rotated; detect on the upright view
+          90 -> Core.rotate(rgb, rgb, Core.ROTATE_90_CLOCKWISE)
+          180 -> Core.rotate(rgb, rgb, Core.ROTATE_180)
+          270 -> Core.rotate(rgb, rgb, Core.ROTATE_90_COUNTERCLOCKWISE)
+        }
+        val corners = runCatching { PageDetector.detect(rgb) }.getOrNull()
+        onDetect(corners?.map { c -> c.toFloat() })
+      } finally {
+        bmp.recycle()
+        rgb.release()
       }
-      val corners = PageDetector.detect(rgb)
-      rgb.release()
-      onDetect(corners?.map { c -> c.toFloat() })
     }
   }
 
   /** A full-resolution photo, upright, saved as a JPEG in the cache with the page found in it. */
-  suspend fun takePicture(): Photo = suspendCancellableCoroutine { cont ->
-    val c = capture ?: return@suspendCancellableCoroutine cont.resumeWithException(IllegalStateException("Camera is not ready yet."))
+  suspend fun takePicture(): Photo {
+    val c = capture ?: throw IllegalStateException("Camera is not ready yet.")
+    // Wait briefly for centre autofocus and exposure metering; unsupported cameras continue normally.
+    focusCenter()
+    return suspendCancellableCoroutine { cont ->
     c.takePicture(worker, object : ImageCapture.OnImageCapturedCallback() {
       override fun onCaptureSuccess(image: ImageProxy) {
+        var bmp: Bitmap? = null
+        var file: File? = null
         try {
           val degrees = image.imageInfo.rotationDegrees.toFloat()
-          val bmp = DocVision.rotate(image.toBitmap(), degrees)
-          image.close()
-          val file = DocVision.newFile(File(appContext.cacheDir, "doc-scans"))
-          FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
-          val corners = DocVision.detectBitmap(bmp)?.map { it.toFloat() }
-          cont.resume(Photo(file.path, bmp.width, bmp.height, corners))
-          bmp.recycle()
+          val upright = DocVision.rotate(image.toBitmap(), degrees)
+          bmp = upright
+          val output = DocVision.newFile(File(appContext.cacheDir, "doc-scans"))
+          file = output
+          FileOutputStream(output).use { upright.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+          val corners = DocVision.detectBitmap(upright)?.map { it.toFloat() }
+          cont.resume(Photo(output.path, upright.width, upright.height, corners))
         } catch (e: Exception) {
+          file?.delete()
           cont.resumeWithException(e)
+        } finally {
+          image.close()
+          bmp?.recycle()
         }
       }
 
       override fun onError(e: ImageCaptureException) = cont.resumeWithException(e)
     })
+    }
   }
 }

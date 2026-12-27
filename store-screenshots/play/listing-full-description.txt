@@ -1,7 +1,7 @@
 Scan, merge, split, sign and compress PDFs, right on your phone. PDF Tools packs 24 tools and a document scanner into one free app with no ads, no sign-up and no tracking.
 
 EVERYTHING STAYS ON YOUR PHONE
-Every tool runs on your device, so your documents are never uploaded anywhere. Works offline, even in airplane mode. Google Drive backup is optional and goes only to your own Drive.
+Every tool runs on your device, so your documents stay in the app's private storage. Works offline, even in airplane mode..
 
 SCAN DOCUMENTS
 • Camera scanner that finds the page edges for you, with auto or manual capture
@@ -38,9 +38,8 @@ MORE
 • Workflow builder: chain tools together and run them on one or many PDFs
 • Preview a result before you save it, and pin your favourite tools to the top
 • Folders, search, rename and share
-• Two-way Google Drive sync (optional), so your PDFs and folders match on your phone and in your Drive
 • Save as Word or JPEG
-• Light and dark themes
+• Dark theme; interface exclusively in Brazilian Portuguese
 
 FREE AND PRIVATE
 No ads. No account. No analytics. The app collects nothing; the source code is open on GitHub.

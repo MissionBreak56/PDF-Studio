@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="app_name">PDF Tools</string>
-  <color name="window">#F6F2EE</color>
-  <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+  <string name="app_name" translatable="false">PDF Studio</string>
+  <color name="window">#0B1220</color>
+  <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
     <item name="android:windowBackground">@color/window</item>
     <item name="android:statusBarColor">@android:color/transparent</item>
     <item name="android:navigationBarColor">@android:color/transparent</item>

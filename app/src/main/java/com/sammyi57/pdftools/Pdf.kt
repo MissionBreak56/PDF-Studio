@@ -5,6 +5,7 @@ import com.tom_roush.harmony.awt.geom.AffineTransform
 import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSStream
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
@@ -22,6 +23,7 @@ import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.util.Matrix
 import kotlinx.serialization.Serializable
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.math.PI
@@ -51,8 +53,44 @@ private val A4 = SIZES.getValue("A4")
 /** [x, y, w, h] as fractions. */
 typealias Box = List<Float>
 
+object PdfBoxRuntime {
+  @Volatile private var initialized = false
+
+  fun warmUp() = ensureInitialized()
+
+  fun ensureInitialized() {
+    if (initialized) return
+    synchronized(this) {
+      if (!initialized) {
+        PDFBoxResourceLoader.init(appContext)
+        initialized = true
+      }
+    }
+  }
+}
+
+fun loadPdfDocument(bytes: ByteArray): PDDocument {
+  PdfBoxRuntime.ensureInitialized()
+  return PDDocument.load(bytes)
+}
+
+fun loadPdfDocument(bytes: ByteArray, password: String): PDDocument {
+  PdfBoxRuntime.ensureInitialized()
+  return PDDocument.load(bytes, password)
+}
+
+fun loadPdfDocument(file: File): PDDocument {
+  PdfBoxRuntime.ensureInitialized()
+  return PDDocument.load(file)
+}
+
+fun loadPdfDocument(file: File, password: String): PDDocument {
+  PdfBoxRuntime.ensureInitialized()
+  return PDDocument.load(file, password)
+}
+
 fun loadPdf(bytes: ByteArray): PDDocument = try {
-  PDDocument.load(bytes)
+  loadPdfDocument(bytes)
 } catch (_: InvalidPasswordException) {
   fail(str(R.string.tools_err_pdf_locked))
 } catch (_: Exception) {

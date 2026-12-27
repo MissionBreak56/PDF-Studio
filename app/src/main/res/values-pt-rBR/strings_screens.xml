@@ -62,10 +62,8 @@
   <string name="screen_choose_pdfs">Escolher PDFs</string>
   <string name="screen_choose_pdf">Escolha um PDF</string>
   <string name="screen_device_storage">Armazenamento do dispositivo</string>
-  <string name="screen_device_storage_sub">Drive, Downloads, Celular</string>
   <string name="screen_app_files">Arquivos do app</string>
-  <string name="screen_app_files_sub_drive">Salvos aqui ou no Drive</string>
-  <string name="screen_app_files_sub">Salvos no PDF Tools</string>
+  <string name="screen_app_files_sub">Salvos no PDF Studio</string>
   <string name="screen_device">Dispositivo</string>
   <string name="screen_reorder_hint">Use as setas, ou mantenha um arquivo pressionado e arraste-o, para mudar a ordem.</string>
   <string name="screen_busy">%1$s…</string>
@@ -221,4 +219,5 @@
   <string name="screen_print">Imprimir</string>
   <string name="screen_open_other_app">Abrir em outro app</string>
   <string name="screen_pw_open_body">Digite a senha de “%1$s” para abri-lo.</string>
+  <string name="screen_device_storage_sub">Acesse Downloads e outras pastas e arquivos do aparelho.</string>
 </resources>

@@ -13,7 +13,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.core.content.IntentCompat
-import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
@@ -22,7 +24,7 @@ import kotlin.coroutines.resume
 lateinit var appContext: Context
   internal set // the on-device tests set it too, with no activity running
 
-/** The one activity, while it exists: system pickers and Google sign-in are launched from it. */
+/** The one activity, while it exists: system document and media pickers are launched from it. */
 var hostActivity: MainActivity? = null
   private set
 
@@ -33,12 +35,12 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     appContext = AppLanguage.wrap(applicationContext)
     hostActivity = this
-    PDFBoxResourceLoader.init(applicationContext) // PdfBox's fonts and glyph lists
     preferFastestRefreshRate()
     enableEdgeToEdge()
     registerAsPdfHandler()
     if (savedInstanceState == null) takeIncoming(intent)
     setContent { App() }
+    lifecycleScope.launch(Dispatchers.IO) { PdfBoxRuntime.warmUp() }
   }
 
   // singleTask: a PDF opened while the app is already running arrives here instead of in a new activity.

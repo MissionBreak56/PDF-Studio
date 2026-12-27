@@ -57,7 +57,6 @@ object I {
   const val chevronUp = 0xF0143
   const val close = 0xF0156
   const val closeCircle = 0xF0159
-  const val cloudSyncOutline = 0xF12D6
   const val cloudUploadOutline = 0xF0B7E
   const val codeTags = 0xF0174
   const val cogOutline = 0xF08BB
@@ -95,7 +94,6 @@ object I {
   const val textRecognition = 0xF113A
   const val fullscreen = 0xF0293
   const val gestureTap = 0xF0741
-  const val googleDrive = 0xF02B6
   const val harddisk = 0xF02CA
   const val history = 0xF02DA
   const val homeOutline = 0xF06A1

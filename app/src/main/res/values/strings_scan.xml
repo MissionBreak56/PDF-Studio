@@ -1,178 +1,169 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <!-- Scanner: leave dialog -->
-  <string name="scan_save_changes_title">Save your changes?</string>
-  <string name="scan_save_scan_title">Save this scan?</string>
-  <string name="scan_edited_after_save">You edited this scan after saving the PDF.</string>
+  <string name="scan_save_changes_title">Salvar as alterações?</string>
+  <string name="scan_save_scan_title">Salvar esta digitalização?</string>
+  <string name="scan_edited_after_save">Você editou esta digitalização depois de salvar o PDF.</string>
   <plurals name="scan_pages_unsaved">
-    <item quantity="one">%d page, not saved as a PDF yet.</item>
-    <item quantity="other">%d pages, not saved as a PDF yet.</item>
+    <item quantity="one">%d página, ainda não salva como PDF.</item>
+    <item quantity="many">%d páginas, ainda não salvas como PDF.</item>
+    <item quantity="other">%d páginas, ainda não salvas como PDF.</item>
   </plurals>
-  <string name="scan_update_pdf">Update PDF</string>
-  <string name="scan_save_pdf">Save PDF</string>
-  <string name="scan_keep_draft">Keep as draft</string>
-  <string name="scan_discard_changes">Discard changes</string>
-  <string name="scan_discard_scan">Discard scan</string>
-  <string name="scan_drafts_note">Drafts stay in Scan → Recent scans, even after closing the app.</string>
-  <string name="scan_continue_title">Continue your unsaved scan?</string>
+  <string name="scan_update_pdf">Atualizar PDF</string>
+  <string name="scan_save_pdf">Salvar PDF</string>
+  <string name="scan_keep_draft">Manter como rascunho</string>
+  <string name="scan_discard_changes">Descartar alterações</string>
+  <string name="scan_discard_scan">Descartar digitalização</string>
+  <string name="scan_drafts_note">Os rascunhos ficam em Digitalizar → Digitalizações recentes, mesmo depois de fechar o app.</string>
+  <string name="scan_continue_title">Continuar sua digitalização não salva?</string>
   <plurals name="scan_pages">
-    <item quantity="one">%d page</item>
-    <item quantity="other">%d pages</item>
+    <item quantity="one">%d página</item>
+    <item quantity="many">%d páginas</item>
+    <item quantity="other">%d páginas</item>
   </plurals>
-  <!-- %1$s = scan name, %2$s = page count such as "3 pages" -->
   <string name="scan_name_pages">%1$s · %2$s</string>
-  <string name="scan_continue_editing">Continue editing</string>
-  <string name="scan_start_new">Start a new scan</string>
-  <string name="scan_discard_its_changes">Discard its changes</string>
-  <string name="scan_discard_it">Discard it</string>
-  <string name="scan_save_failed_title">Couldn’t save the PDF</string>
+  <string name="scan_continue_editing">Continuar editando</string>
+  <string name="scan_start_new">Começar uma nova digitalização</string>
+  <string name="scan_discard_its_changes">Descartar as alterações dela</string>
+  <string name="scan_discard_it">Descartar</string>
+  <string name="scan_save_failed_title">Não foi possível salvar o PDF</string>
   <string name="scan_ok">OK</string>
-  <string name="scan_error_generic">Something went wrong.</string>
-  <string name="scan_error_no_pages">At least one page is required to create a PDF.</string>
-  <!-- %1$s = date and time, for example 2025-01-31 14.05 -->
-  <string name="scan_default_name">Scan %1$s</string>
+  <string name="scan_error_generic">Algo deu errado.</string>
+  <string name="scan_error_no_pages">É preciso ter pelo menos uma página para criar um PDF.</string>
+  <string name="scan_default_name">Digitalização %1$s</string>
 
-  <!-- Capture modes -->
-  <string name="scan_kind_whiteboard">Whiteboard</string>
-  <string name="scan_kind_book">Book</string>
-  <string name="scan_kind_document">Document</string>
-  <string name="scan_kind_id_card">ID card</string>
-  <string name="scan_kind_business_card">Business card</string>
+  <string name="scan_kind_whiteboard">Quadro branco</string>
+  <string name="scan_kind_book">Livro</string>
+  <string name="scan_kind_document">Documento</string>
+  <string name="scan_kind_id_card">Documento de identidade</string>
+  <string name="scan_kind_business_card">Cartão de visita</string>
 
-  <!-- Capture status pill -->
-  <string name="scan_status_whiteboard">Fit the whole whiteboard in the frame</string>
-  <string name="scan_status_capturing">Capturing…</string>
-  <string name="scan_status_id_back">Turn the card over and capture the back</string>
-  <string name="scan_status_id_front">Capture the front of the card</string>
-  <string name="scan_status_manual">Line up the page and tap the shutter</string>
-  <string name="scan_status_steady_capturing">Capturing… hold steady</string>
-  <string name="scan_status_not_found">No document found. Capture manually.</string>
-  <string name="scan_status_hold_steady">Hold steady</string>
-  <string name="scan_status_looking">Looking for document</string>
+  <string name="scan_status_whiteboard">Enquadre o quadro branco inteiro</string>
+  <string name="scan_status_capturing">Capturando…</string>
+  <string name="scan_status_id_back">Vire o cartão e capture o verso</string>
+  <string name="scan_status_id_front">Capture a frente do cartão</string>
+  <string name="scan_status_manual">Alinhe a página e toque no botão</string>
+  <string name="scan_status_steady_capturing">Capturando… segure firme</string>
+  <string name="scan_status_not_found">Nenhum documento encontrado. Capture manualmente.</string>
+  <string name="scan_status_hold_steady">Segure firme</string>
+  <string name="scan_status_looking">Procurando documento</string>
 
-  <!-- Capture screen -->
-  <string name="scan_close">Close</string>
-  <string name="scan_retake_page">Retake page</string>
-  <string name="scan_recent_scans">Recent scans</string>
-  <string name="scan_flash_off">Flash off</string>
-  <string name="scan_flash_auto">Flash auto</string>
-  <string name="scan_flash_on">Flash on</string>
-  <string name="scan_no_front_flash">No flash on the front camera</string>
-  <string name="scan_switch_back">Switch to back camera</string>
-  <string name="scan_switch_front">Switch to front camera</string>
-  <string name="scan_auto_off_action">Turn off auto-capture</string>
-  <string name="scan_auto_on_action">Turn on auto-capture</string>
-  <string name="scan_auto">Auto</string>
+  <string name="scan_close">Fechar</string>
+  <string name="scan_retake_page">Refazer página</string>
+  <string name="scan_recent_scans">Digitalizações recentes</string>
+  <string name="scan_flash_off">Flash desligado</string>
+  <string name="scan_flash_auto">Flash automático</string>
+  <string name="scan_flash_on">Flash ligado</string>
+  <string name="scan_no_front_flash">A câmera frontal não tem flash</string>
+  <string name="scan_switch_back">Trocar para a câmera traseira</string>
+  <string name="scan_switch_front">Trocar para a câmera frontal</string>
+  <string name="scan_auto_off_action">Desativar captura automática</string>
+  <string name="scan_auto_on_action">Ativar captura automática</string>
+  <string name="scan_auto">Automático</string>
   <string name="scan_manual">Manual</string>
-  <string name="scan_camera_access">Allow camera access to scan documents.</string>
-  <string name="scan_open_settings">Open Settings</string>
-  <string name="scan_allow_camera">Allow camera</string>
-  <string name="scan_front_captured">Front captured</string>
-  <string name="scan_capture_back">Now capture the back</string>
-  <string name="scan_retake">Retake</string>
-  <string name="scan_open">Open</string>
-  <string name="scan_share">Share</string>
-  <string name="scan_import_gallery">Import from gallery</string>
-  <string name="scan_capture">Capture</string>
+  <string name="scan_camera_access">Permita o acesso à câmera para digitalizar documentos.</string>
+  <string name="scan_open_settings">Abrir Configurações</string>
+  <string name="scan_allow_camera">Permitir câmera</string>
+  <string name="scan_front_captured">Frente capturada</string>
+  <string name="scan_capture_back">Agora capture o verso</string>
+  <string name="scan_retake">Refazer</string>
+  <string name="scan_open">Abrir</string>
+  <string name="scan_share">Compartilhar</string>
+  <string name="scan_import_gallery">Importar da galeria</string>
+  <string name="scan_capture">Capturar</string>
   <plurals name="scan_review_pages">
-    <item quantity="one">Review %d page</item>
-    <item quantity="other">Review %d pages</item>
+    <item quantity="one">Revisar %d página</item>
+    <item quantity="many">Revisar %d páginas</item>
+    <item quantity="other">Revisar %d páginas</item>
   </plurals>
 
-  <!-- Recent scans -->
-  <string name="scan_recent_empty">Scans you make appear here, so you can edit them again later.</string>
-  <string name="scan_state_draft">Draft</string>
-  <string name="scan_state_unsaved">Unsaved changes</string>
-  <string name="scan_state_saved">Saved</string>
-  <!-- %1$s = page count, %2$s = state (Draft / Unsaved changes / Saved), %3$s = date -->
+  <string name="scan_recent_empty">As digitalizações que você fizer aparecem aqui, para que você possa editá-las depois.</string>
+  <string name="scan_state_draft">Rascunho</string>
+  <string name="scan_state_unsaved">Alterações não salvas</string>
+  <string name="scan_state_saved">Salvo</string>
   <string name="scan_recent_row">%1$s · %2$s · %3$s</string>
-  <string name="scan_open_pdf">Open PDF</string>
-  <string name="scan_delete_scan">Delete scan</string>
-  <string name="scan_delete_scan_title">Delete this scan?</string>
-  <string name="scan_delete_scan_msg">The photos and edits are removed. A PDF you already saved stays in Files.</string>
-  <string name="scan_delete">Delete</string>
+  <string name="scan_open_pdf">Abrir PDF</string>
+  <string name="scan_delete_scan">Excluir digitalização</string>
+  <string name="scan_delete_scan_title">Excluir esta digitalização?</string>
+  <string name="scan_delete_scan_msg">As fotos e as edições serão removidas. Um PDF que você já salvou continua em Arquivos.</string>
+  <string name="scan_delete">Excluir</string>
 
-  <!-- Review -->
-  <string name="scan_cancel_selection">Cancel selection</string>
-  <string name="scan_selected">%d selected</string>
-  <string name="scan_select_all">Select all</string>
-  <string name="scan_back">Back</string>
-  <string name="scan_rename">Rename</string>
-  <string name="scan_rename_title">Rename scan</string>
-  <string name="scan_add_pages">Add pages</string>
-  <string name="scan_page_size">Page size</string>
-  <string name="scan_apply_all">Apply to all pages</string>
-  <string name="scan_applied_all">Applied to all pages</string>
-  <string name="scan_done">Done</string>
-  <string name="scan_cancel">Cancel</string>
-  <string name="scan_reset">Reset</string>
+  <string name="scan_cancel_selection">Cancelar seleção</string>
+  <string name="scan_selected">Selecionados: %d</string>
+  <string name="scan_select_all">Selecionar tudo</string>
+  <string name="scan_back">Voltar</string>
+  <string name="scan_rename">Renomear</string>
+  <string name="scan_rename_title">Renomear digitalização</string>
+  <string name="scan_add_pages">Adicionar páginas</string>
+  <string name="scan_page_size">Tamanho da página</string>
+  <string name="scan_apply_all">Aplicar a todas as páginas</string>
+  <string name="scan_applied_all">Aplicado a todas as páginas</string>
+  <string name="scan_done">Concluído</string>
+  <string name="scan_cancel">Cancelar</string>
+  <string name="scan_reset">Redefinir</string>
 
-  <!-- Review toolbar (also titles of the matching editors) -->
-  <string name="scan_tool_add">Add</string>
-  <string name="scan_tool_crop">Crop</string>
-  <string name="scan_tool_rotate">Rotate</string>
-  <string name="scan_tool_filters">Filters</string>
-  <string name="scan_tool_adjust">Adjust</string>
-  <string name="scan_tool_cleanup">Cleanup</string>
-  <string name="scan_tool_markup">Markup</string>
-  <string name="scan_tool_resize">Resize</string>
-  <string name="scan_tool_reorder">Reorder</string>
-  <string name="scan_tool_delete">Delete</string>
+  <string name="scan_tool_add">Adicionar</string>
+  <string name="scan_tool_crop">Recortar</string>
+  <string name="scan_tool_rotate">Girar</string>
+  <string name="scan_tool_filters">Filtros</string>
+  <string name="scan_tool_adjust">Ajustar</string>
+  <string name="scan_tool_cleanup">Limpeza</string>
+  <string name="scan_tool_markup">Marcar</string>
+  <string name="scan_tool_resize">Redimensionar</string>
+  <string name="scan_tool_reorder">Reordenar</string>
+  <string name="scan_tool_delete">Excluir</string>
 
-  <string name="scan_reorder_title">Reorder pages</string>
-  <string name="scan_reorder_hint">Hold a page and drag it to a new spot.</string>
-  <string name="scan_delete_page_title">Delete this page?</string>
+  <string name="scan_reorder_title">Reordenar páginas</string>
+  <string name="scan_reorder_hint">Mantenha uma página pressionada e arraste-a para uma nova posição.</string>
+  <string name="scan_delete_page_title">Excluir esta página?</string>
   <plurals name="scan_delete_pages_title">
-    <item quantity="one">Delete %d page?</item>
-    <item quantity="other">Delete %d pages?</item>
+    <item quantity="one">Excluir %d página?</item>
+    <item quantity="many">Excluir %d páginas?</item>
+    <item quantity="other">Excluir %d páginas?</item>
   </plurals>
-  <string name="scan_delete_page_msg">This removes the page from the scan. It can\'t be undone.</string>
-  <string name="scan_reset_page_title">Reset this page?</string>
+  <string name="scan_delete_page_msg">Isso remove a página da digitalização. Não é possível desfazer.</string>
+  <string name="scan_reset_page_title">Redefinir esta página?</string>
   <plurals name="scan_reset_pages_title">
-    <item quantity="one">Reset %d page?</item>
-    <item quantity="other">Reset %d pages?</item>
+    <item quantity="one">Redefinir %d página?</item>
+    <item quantity="many">Redefinir %d páginas?</item>
+    <item quantity="other">Redefinir %d páginas?</item>
   </plurals>
-  <string name="scan_reset_msg">Crop goes back to the detected edges, and rotation, filter, brightness, contrast, cleanup and markup are cleared.</string>
+  <string name="scan_reset_msg">O recorte volta para as bordas detectadas, e a rotação, o filtro, o brilho, o contraste, a limpeza e as marcações são apagados.</string>
 
-  <!-- Filters -->
-  <string name="scan_filter_original">Original color</string>
-  <string name="scan_filter_auto">Auto-color</string>
-  <string name="scan_filter_light">Light text</string>
-  <string name="scan_filter_gray">Grayscale</string>
-  <string name="scan_filter_whiteboard">Whiteboard</string>
-  <string name="scan_brightness">Brightness</string>
-  <string name="scan_contrast">Contrast</string>
+  <string name="scan_filter_original">Cor original</string>
+  <string name="scan_filter_auto">Cor automática</string>
+  <string name="scan_filter_light">Texto claro</string>
+  <string name="scan_filter_gray">Escala de cinza</string>
+  <string name="scan_filter_whiteboard">Quadro branco</string>
+  <string name="scan_brightness">Brilho</string>
+  <string name="scan_contrast">Contraste</string>
 
-  <!-- Page sizes -->
-  <string name="scan_size_fit">Original size</string>
-  <string name="scan_size_a4_portrait">A4 Portrait</string>
-  <string name="scan_size_a4_landscape">A4 Landscape</string>
-  <string name="scan_size_a5_portrait">A5 Portrait</string>
-  <string name="scan_size_a5_landscape">A5 Landscape</string>
-  <string name="scan_size_letter_portrait">Letter Portrait</string>
-  <string name="scan_size_letter_landscape">Letter Landscape</string>
-  <string name="scan_size_legal_portrait">Legal Portrait</string>
-  <string name="scan_size_legal_landscape">Legal Landscape</string>
+  <string name="scan_size_fit">Tamanho original</string>
+  <string name="scan_size_a4_portrait">A4 Retrato</string>
+  <string name="scan_size_a4_landscape">A4 Paisagem</string>
+  <string name="scan_size_a5_portrait">A5 Retrato</string>
+  <string name="scan_size_a5_landscape">A5 Paisagem</string>
+  <string name="scan_size_letter_portrait">Letter Retrato</string>
+  <string name="scan_size_letter_landscape">Letter Paisagem</string>
+  <string name="scan_size_legal_portrait">Legal Retrato</string>
+  <string name="scan_size_legal_landscape">Legal Paisagem</string>
 
-  <!-- Crop -->
-  <string name="scan_side_front">Front</string>
-  <string name="scan_side_back">Back</string>
-  <string name="scan_auto_detect">Auto-detect</string>
-  <string name="scan_no_crop">No crop</string>
+  <string name="scan_side_front">Frente</string>
+  <string name="scan_side_back">Verso</string>
+  <string name="scan_auto_detect">Detecção automática</string>
+  <string name="scan_no_crop">Sem recorte</string>
 
-  <!-- Cleanup and markup -->
-  <string name="scan_brush">Brush</string>
-  <string name="scan_area">Area</string>
-  <string name="scan_pen">Pen</string>
-  <string name="scan_rectangle">Rectangle</string>
-  <string name="scan_ellipse">Ellipse</string>
-  <string name="scan_undo">Undo</string>
-  <string name="scan_clear">Clear</string>
-  <string name="scan_pen_size">Size %d</string>
-  <string name="scan_paper_color">Paper color</string>
-  <string name="scan_swatch_auto">Auto</string>
-  <string name="scan_choose_color">Choose a color</string>
-  <string name="scan_pick_color">Pick a color from the page</string>
-  <string name="scan_hint_sampling">Tap the page to use its color.</string>
-  <string name="scan_hint_cleanup">Paint over stains, fingers or marks. Auto uses the paper color.</string>
+  <string name="scan_brush">Pincel</string>
+  <string name="scan_area">Área</string>
+  <string name="scan_pen">Caneta</string>
+  <string name="scan_rectangle">Retângulo</string>
+  <string name="scan_ellipse">Elipse</string>
+  <string name="scan_undo">Desfazer</string>
+  <string name="scan_clear">Limpar</string>
+  <string name="scan_pen_size">Tamanho %d</string>
+  <string name="scan_paper_color">Cor do papel</string>
+  <string name="scan_swatch_auto">Automático</string>
+  <string name="scan_choose_color">Escolha uma cor</string>
+  <string name="scan_pick_color">Escolha uma cor na página</string>
+  <string name="scan_hint_sampling">Toque na página para usar a cor dela.</string>
+  <string name="scan_hint_cleanup">Pinte sobre manchas, dedos ou marcas. Auto usa a cor do papel.</string>
 </resources>

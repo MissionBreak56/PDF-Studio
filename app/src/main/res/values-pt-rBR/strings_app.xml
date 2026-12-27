@@ -29,7 +29,7 @@
   <string name="app_nav_scan">Digitalizar um documento</string>
   <string name="app_nav_files">Arquivos</string>
   <string name="app_nav_settings">Configurações</string>
-  <string name="app_star_title">Gostando do PDF Tools?</string>
+  <string name="app_star_title">Gostando do PDF Studio?</string>
   <string name="app_star_message">Você já criou 5 PDFs com ele. É gratuito e de código aberto, e uma estrela no GitHub ajuda outras pessoas a encontrá-lo.</string>
   <string name="app_star_action">Dar estrela no GitHub</string>
   <string name="app_not_now">Agora não</string>
@@ -59,8 +59,6 @@
   <string name="app_greeting_evening">Boa noite!</string>
   <string name="app_hero_ready">" Pronto para "</string>
   <string name="app_hero_scan">" digitalizar?"</string>
-  <string name="app_hero_syncing">Sincronizando</string>
-  <string name="app_hero_synced">Sincronizado</string>
   <string name="app_hero_stat_today">Hoje</string>
   <string name="app_hero_stat_on_phone">No celular</string>
   <string name="app_hero_open_camera">Abrir câmera</string>
@@ -73,9 +71,6 @@
   <string name="app_settings_download">Baixar %1$s do GitHub</string>
   <string name="app_settings_update_title">Atualização disponível · %1$s</string>
   <string name="app_settings_update_message">Você tem a %1$s. Toque para obter a nova versão no GitHub.</string>
-  <string name="app_settings_appearance">Aparência</string>
-  <string name="app_settings_language">Idioma</string>
-  <string name="app_language_phone">Idioma do celular</string>
   <string name="app_settings_wallpaper">Cores do papel de parede</string>
   <string name="app_settings_wallpaper_sub">Usa as cores do seu papel de parede em vez de Tangerina e Cereja Negra.</string>
   <string name="app_settings_storage">Armazenamento</string>
@@ -87,16 +82,10 @@
   <string name="app_settings_scanning">Digitalização</string>
   <string name="app_settings_searchable">Tornar digitalizações pesquisáveis</string>
   <string name="app_settings_searchable_sub">Lê o texto ao salvar uma digitalização, para que você possa pesquisá-la e copiá-la. Funciona neste celular; salvar leva um pouco mais de tempo.</string>
-  <string name="app_settings_drive">Google Drive</string>
   <string name="app_settings_privacy">Privacidade</string>
-  <string name="app_settings_processed_here">Processado neste celular</string>
-  <string name="app_settings_processed_here_sub">Todas as ferramentas funcionam no próprio aparelho. Seus PDFs só são sincronizados com o seu Google Drive, e ninguém mais os vê.</string>
   <string name="app_settings_stay_here">Os arquivos ficam neste celular</string>
-  <string name="app_settings_stay_here_sub">Todas as ferramentas funcionam no aparelho. Os PDFs só saem dele se você ativar a sincronização com o Google Drive.</string>
   <string name="app_settings_no_account">Sem conta e sem rastreamento</string>
   <string name="app_settings_no_account_sub">Sem cadastro, sem análises, sem anúncios.</string>
-  <string name="app_settings_offline">Funciona offline</string>
-  <string name="app_settings_offline_sub">Todas as ferramentas funcionam no modo avião. A sincronização aguarda você voltar a ter conexão.</string>
   <string name="app_settings_about">Sobre</string>
   <string name="app_settings_version">Versão</string>
   <string name="app_settings_newer_version">Há uma versão mais recente no GitHub</string>
@@ -106,63 +95,25 @@
   <string name="app_settings_feedback">Enviar feedback</string>
   <string name="app_settings_feedback_sub">Diga o que corrigir ou adicionar. Abre um formulário curto.</string>
   <string name="app_settings_open_source">Código aberto</string>
-  <string name="app_settings_star">Dê uma estrela ao PDF Tools no GitHub</string>
+  <string name="app_settings_star">Dê uma estrela ao PDF Studio no GitHub</string>
   <string name="app_settings_star_sub">É gratuito e de código aberto. Uma estrela ajuda outras pessoas a encontrá-lo.</string>
   <string name="app_settings_delete_title">Excluir todos os arquivos salvos?</string>
   <plurals name="app_settings_delete_message">
-    <item quantity="one">%d arquivo criado no PDF Tools será removido. Os PDFs que você escolheu como entrada não são afetados.</item>
-    <item quantity="many">%d arquivos criados no PDF Tools serão removidos. Os PDFs que você escolheu como entrada não são afetados.</item>
-    <item quantity="other">%d arquivos criados no PDF Tools serão removidos. Os PDFs que você escolheu como entrada não são afetados.</item>
+    <item quantity="one">%d arquivo criado no PDF Studio será removido. Os PDFs que você escolheu como entrada não são afetados.</item>
+    <item quantity="many">%d arquivos criados no PDF Studio serão removidos. Os PDFs que você escolheu como entrada não são afetados.</item>
+    <item quantity="other">%d arquivos criados no PDF Studio serão removidos. Os PDFs que você escolheu como entrada não são afetados.</item>
   </plurals>
   <string name="app_settings_delete_action">Excluir tudo</string>
-  <plurals name="app_settings_choice_message">
-    <item quantity="one">%d arquivo criado no PDF Tools. Ele também está no seu Google Drive.</item>
-    <item quantity="many">%d arquivos criados no PDF Tools. Eles também estão no seu Google Drive.</item>
-    <item quantity="other">%d arquivos criados no PDF Tools. Eles também estão no seu Google Drive.</item>
-  </plurals>
-  <string name="app_settings_delete_phone_only">Excluir só deste celular</string>
-  <string name="app_settings_delete_phone_drive">Excluir do celular e do Drive</string>
-  <string name="app_settings_delete_choice_note">Excluir só do celular mantém tudo no Drive; para baixar os arquivos de novo, vá em Arquivos → Google Drive. Excluir do celular e do Drive move as cópias do Drive para a Lixeira do Drive por 30 dias.</string>
-  <string name="app_settings_drive_confirm_title">Excluir do celular e do Drive?</string>
-  <plurals name="app_settings_drive_confirm_message">
-    <item quantity="one">%d arquivo será removido deste celular. Tudo na pasta PDF Tools do seu Drive, incluindo pastas e arquivos só do Drive, vai para a Lixeira do Drive por 30 dias.</item>
-    <item quantity="many">%d arquivos serão removidos deste celular. Tudo na pasta PDF Tools do seu Drive, incluindo pastas e arquivos só do Drive, vai para a Lixeira do Drive por 30 dias.</item>
-    <item quantity="other">%d arquivos serão removidos deste celular. Tudo na pasta PDF Tools do seu Drive, incluindo pastas e arquivos só do Drive, vai para a Lixeira do Drive por 30 dias.</item>
-  </plurals>
-
-  <string name="app_drive_sign_in_failed">Falha no login do Google.</string>
-  <string name="app_drive_status_off">Desativado</string>
-  <string name="app_drive_status_syncing">Sincronizando…</string>
-  <string name="app_drive_status_attention">Precisa de atenção</string>
-  <string name="app_drive_status_synced">Sincronizado · %1$s</string>
-  <string name="app_drive_status_never">Ainda não sincronizado</string>
-  <string name="app_drive_sync">Sincronizar PDFs com o Google Drive</string>
-  <string name="app_drive_signed_in">Conectado</string>
-  <string name="app_drive_sync_sub">Mantém seus PDFs e pastas iguais neste celular e no seu Drive</string>
-  <string name="app_drive_status">Status</string>
-  <string name="app_drive_sync_now">Sincronizar agora</string>
-  <string name="app_drive_change_account">Trocar de conta</string>
-  <string name="app_drive_change_account_sub">Sincronizar com outra conta do Google</string>
-  <string name="app_drive_note">Sincroniza nos dois sentidos sempre que você salva, renomeia, move ou exclui um arquivo, e ao abrir Arquivos. Os arquivos excluídos vão para a Lixeira do Drive por 30 dias. Só os arquivos criados pelo PDF Tools ficam visíveis para o app no seu Drive.</string>
-  <string name="app_drive_off_title">Desativar a sincronização com o Drive?</string>
-  <string name="app_drive_off_message">O PDF Tools vai desconectar você do Google Drive. Seus arquivos continuam neste celular e no seu Drive, mas deixam de sincronizar.</string>
-  <string name="app_drive_off_action">Desativar</string>
-
-  <string name="app_theme_system">Do sistema</string>
-  <string name="app_theme_light">Claro</string>
-  <string name="app_theme_dark">Escuro</string>
-
   <string name="app_default_pdf">App de PDF padrão</string>
   <string name="app_default_pdf_us">PDFs que você tocar em qualquer app abrem aqui.</string>
-  <string name="app_default_pdf_nobody">Crie PDFs de qualquer app com este aberto. Toque, escolha PDF Tools e depois Sempre.</string>
-  <string name="app_default_pdf_other">Os PDFs estão abrindo em %1$s agora. Toque para mudar para o PDF Tools.</string>
+  <string name="app_default_pdf_nobody">Crie PDFs de qualquer app com este aberto. Toque, escolha PDF Studio e depois Sempre.</string>
+  <string name="app_default_pdf_other">Os PDFs estão abrindo em %1$s agora. Toque para mudar para o PDF Studio.</string>
   <string name="app_default_pdf_switch_title">Mudar de %1$s</string>
   <string name="app_default_pdf_switch_message">Só você pode mudar qual app abre PDFs. Nas configurações de %1$s, toque em Abrir por padrão e depois em Limpar padrões. Volte e toque em App de PDF padrão novamente.</string>
   <string name="app_default_pdf_open_settings">Abrir configurações de %1$s</string>
 
   <string name="app_consent_point_local">Todas as ferramentas rodam neste celular</string>
   <string name="app_consent_point_private">Sem conta, sem rastreamento, sem anúncios</string>
-  <string name="app_consent_point_drive">O backup no Google Drive é opcional</string>
   <string name="app_consent_point_offline">Funciona sem conexão</string>
   <string name="app_consent_tagline">Seus documentos nunca saem deste celular.</string>
   <string name="app_consent_read">Li a</string>
@@ -170,8 +121,6 @@
   <string name="app_consent_privacy_policy">Política de Privacidade</string>
   <string name="app_consent_terms_conditions">Termos e Condições</string>
   <string name="app_consent_updated">Última atualização em %1$s</string>
-  <string name="app_consent_privacy_text">1. O que coletamos\nNada. O PDF Tools não tem contas, análises, publicidade nem relatórios de falhas. Não coletamos, recebemos nem armazenamos seus documentos, seu nome, seu e-mail ou qualquer identificador.\n\n2. Onde seus arquivos ficam\nTodas as ferramentas rodam inteiramente neste dispositivo. Os PDFs salvos ficam no armazenamento privado do próprio app, que outros apps não conseguem ler. Eles nunca são enviados para nós, porque não há para onde enviá-los.\n\n3. Backup no Google Drive\nDesativado por padrão. Quando você ativa, o app entra na conta do Google que você escolher e copia seus PDFs salvos para o seu próprio Google Drive. Esses arquivos vão deste celular diretamente para o Google. Você pode desconectar a qualquer momento em Configurações, o que revoga o acesso do app à sua conta. O que o Google faz com os arquivos do seu Drive é regido pela política de privacidade do próprio Google.\n\n4. Permissões\nA câmera é usada somente enquanto você digitaliza um documento. As fotos são usadas somente quando você escolhe uma imagem para transformar em PDF ou para inserir uma assinatura. Nenhuma delas é usada em segundo plano, e o app pede permissão na primeira vez que precisa de cada uma.\n\n5. Leitura de texto em digitalizações\nTornar um PDF digitalizado pesquisável usa um modelo de reconhecimento de texto integrado ao app. As imagens das páginas e o texto lido delas nunca saem do dispositivo, e não é necessária conexão.\n\n6. Verificação de atualizações\nQuando o app é aberto, ele consulta uma vez a API pública do GitHub para saber se foi publicada uma versão mais recente. A solicitação não leva conta, arquivo nem identificador; o GitHub a vê como qualquer acesso a um site, de acordo com a própria declaração de privacidade do GitHub. Sem conexão, a verificação é simplesmente ignorada.\n\n7. Crianças\nO app não é destinado a menores de 13 anos e não coleta dados de ninguém, independentemente da idade.\n\n8. Alterações\nSe esta política mudar de forma relevante, o app vai mostrá-la novamente antes que você continue.\n\n9. Contato\nDúvidas sobre esta política: %1$s</string>
-  <string name="app_consent_terms_text">1. O app\nO PDF Tools é oferecido gratuitamente, no estado em que se encontra, para uso no seu próprio dispositivo.\n\n2. Seus arquivos são sua responsabilidade\nO app altera os documentos que você escolher, e algumas alterações não podem ser desfeitas: a redação remove o conteúdo permanentemente, uma senha bloqueia um arquivo e o recorte descarta parte de uma página. Guarde uma cópia sua de tudo que não pode se dar ao luxo de perder. Nós não temos uma cópia e não podemos recuperá-la para você.\n\n3. Uso aceitável\nNão use o app para alterar documentos com o objetivo de enganar alguém, para falsificar uma assinatura ou para qualquer finalidade ilegal onde você mora. Colocar uma imagem de assinatura em um documento não é uma declaração sobre a validade jurídica desse documento; se um PDF assinado vincula alguém depende da lei local e das partes envolvidas.\n\n4. Sem garantia\nO app não oferece garantia de nenhum tipo. A detecção de páginas, o reconhecimento de texto e a compactação são aproximados por natureza, e qualquer ferramenta pode conter erros. Verifique o resultado antes de confiar nele.\n\n5. Limitação de responsabilidade\nNa medida permitida pela lei, não nos responsabilizamos por perda de dados, lucros cessantes ou qualquer prejuízo indireto ou consequente decorrente do uso do app.\n\n6. Serviços de terceiros\nO backup no Google Drive é opcional e é regido pelos termos de serviço do próprio Google.\n\n7. Alterações\nSe estes termos mudarem, o app pedirá que você os aceite novamente. Continuar usando significa que você aceita a versão exibida.</string>
 
   <string name="app_onb_get_started">Começar</string>
   <string name="app_onb_my_look">Esse é o meu estilo</string>
@@ -193,7 +142,7 @@
   <string name="app_onb_look_light_body">Páginas brilhantes.\nPapel branco e limpo.\nLeitura fácil\nde dia.</string>
   <string name="app_onb_look_light_name">Luz do dia</string>
   <string name="app_onb_look_light_sub">Sempre claro</string>
-  <string name="app_onb_look_auto_chip">AUTO</string>
+  <string name="app_onb_look_auto_chip">AUTOMÁTICO</string>
   <string name="app_onb_look_auto_body">Segue o seu celular.\nClaro de dia,\nescuro à noite.\nNada para configurar.</string>
   <string name="app_onb_look_auto_name">Automático</string>
   <string name="app_onb_look_auto_sub">Igual ao celular</string>
@@ -201,4 +150,7 @@
   <string name="app_onb_look_dark_body">Luzes baixas.\nFácil para os olhos\nna leitura\nde madrugada.</string>
   <string name="app_onb_look_dark_name">Meia-noite</string>
   <string name="app_onb_look_dark_sub">Sempre escuro</string>
+  <string name="app_settings_stay_here_sub">Todos os recursos funcionam no aparelho. Seus PDFs permanecem no armazenamento privado do aplicativo.</string>
+  <string name="app_consent_privacy_text">1. Dados coletados\nNenhum. O PDF Studio não exige conta e não possui analytics, anúncios ou relatório de falhas. Não coletamos nem armazenamos seus documentos, nome, e-mail ou identificadores.\n\n2. Onde seus arquivos ficam\nTodas as ferramentas funcionam no próprio aparelho. Os PDFs salvos ficam no armazenamento privado do aplicativo. Os documentos não são enviados para contas na nuvem nem para nós.\n\n3. Permissões\nA câmera é usada somente durante a digitalização. As fotos são acessadas apenas quando você escolhe uma imagem para criar um PDF ou inserir uma assinatura. Nenhuma dessas permissões é usada em segundo plano.\n\n4. Leitura de texto\nA função de PDF pesquisável usa um modelo de reconhecimento de texto incluído no aplicativo. As imagens e os textos reconhecidos permanecem no aparelho e não exigem conexão.\n\n5. Verificação de atualizações\nAo abrir, o aplicativo pode consultar a API pública do GitHub para verificar se existe uma versão nova. A consulta não envia conta, arquivos ou identificadores pessoais. Sem conexão, ela é ignorada.\n\n6. Crianças\nO aplicativo não é direcionado a crianças menores de 13 anos e não coleta dados de usuários de nenhuma idade.\n\n7. Alterações\nSe esta política mudar de forma relevante, o aplicativo mostrará o texto atualizado antes de você continuar.\n\n8. Contato\nDúvidas sobre esta política: %1$s</string>
+  <string name="app_consent_terms_text">1. O aplicativo\nO PDF Studio é fornecido gratuitamente, no estado em que se encontra, para uso no seu próprio aparelho.\n\n2. Responsabilidade pelos arquivos\nO aplicativo modifica os documentos que você escolhe. Algumas alterações não podem ser desfeitas: a remoção de conteúdo elimina dados permanentemente, uma senha bloqueia o arquivo e o corte descarta parte da página. Mantenha uma cópia dos documentos importantes.\n\n3. Uso permitido\nNão use o aplicativo para adulterar documentos com intenção de enganar, falsificar assinaturas ou praticar atividades ilegais. Inserir uma imagem de assinatura não determina, por si só, a validade jurídica do documento.\n\n4. Sem garantia\nO aplicativo é fornecido sem garantia. Detecção de páginas, reconhecimento de texto e compressão são aproximados e podem apresentar erros. Confira o resultado antes de utilizá-lo.\n\n5. Limitação de responsabilidade\nNa medida permitida pela lei, não nos responsabilizamos por perda de dados, lucros cessantes ou danos indiretos decorrentes do uso do aplicativo.\n\n6. Links externos e atualizações\nO aplicativo pode abrir links externos e consultar a API pública do GitHub para verificar atualizações. Esses serviços seguem seus próprios termos.\n\n7. Alterações\nSe estes termos mudarem, o aplicativo solicitará uma nova aceitação. Continuar usando o aplicativo significa aceitar a versão exibida.</string>
 </resources>

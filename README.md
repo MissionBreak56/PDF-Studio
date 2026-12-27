@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="store-screenshots/play/feature-graphic.png" alt="PDF Tools: every PDF tool, one free app" width="100%">
+  <img src="store-screenshots/play/feature-graphic.png" alt="PDF Studio: every PDF tool, one free app" width="100%">
 </p>
 
-<h1 align="center">PDF Tools</h1>
+<h1 align="center">PDF Studio</h1>
 
 <p align="center">
   24 free PDF tools and a document scanner for Android.<br>
@@ -40,14 +40,14 @@ Grab an APK from the [latest release](https://github.com/sammyZi/pdf-tools/relea
 | `app-armeabi-v7a-release.apk` | Older 32-bit ARM phones. |
 
 Needs Android 7.0 or newer. The built-in PDF viewer needs Android 12 with the latest system updates; on other phones PDFs open in
-your PDF app instead. The APKs are signed with the app's upload key; a copy installed from Google Play is signed with a different key, so remove one before installing the other.
+your PDF app instead. Release APKs use the upload key only when it is configured; otherwise Gradle signs them with the debug key. An APK signed with a different key cannot update an existing installation signed by another key.
 
 ## Screenshots
 
 | | | |
 |:-:|:-:|:-:|
 | <img src="store-screenshots/play/01-home.png" width="250" alt="Home with every tool"> | <img src="store-screenshots/play/02-scanner.png" width="250" alt="Document scanner"> | <img src="store-screenshots/play/03-tool-merge.png" width="250" alt="Merge PDFs"> |
-| <img src="store-screenshots/play/04-viewer.png" width="250" alt="In-app PDF viewer"> | <img src="store-screenshots/play/05-files-phone.png" width="250" alt="Files synced to Google Drive"> | <img src="store-screenshots/play/06-settings.png" width="250" alt="Settings"> |
+| <img src="store-screenshots/play/04-viewer.png" width="250" alt="In-app PDF viewer"> | <img src="store-screenshots/play/05-files-phone.png" width="250" alt="Files saved on the device"> | <img src="store-screenshots/play/06-settings.png" width="250" alt="Settings"> |
 
 ## Features
 
@@ -73,18 +73,15 @@ Pin the tools you use most to the top of Home. Every tool can preview its result
 - Built-in viewer: smooth scrolling and zoom, select and copy text, search with highlights, links, page thumbnails,
   jump to page and a fast scroller. Password-protected PDFs open with their password.
 
-### Files and Google Drive
-- Folders, search, rename, move, share, and save a copy to any folder or as Word or JPEG.
-- Optional two-way sync with a "PDF Tools" folder in your own Google Drive (`drive.file` scope: the app only sees
-  what it created). Download, rename and delete Drive folders from the app.
+### Files
+- Folders, search, rename, move, share, save copies to any device folder, export Word or JPEG, and preview `.docx` documents inside PDF Studio.
 
 ### Design
-- Light and dark themes in Tangerine, Black Cherry and Cool Blue, with grainy-gradient surfaces and a frosted tab bar.
+- A fixed dark interface in Brazilian Portuguese, with blue professional accents, navy surfaces and a frosted tab bar.
 
 ## Privacy
 
-Every tool, the scanner and OCR run on the device. Files leave the phone only if you turn on Google Drive sync, and
-then only to your own Drive. There are no ads, no analytics and no account.
+Every tool, the scanner and OCR run on the device. Saved documents remain in the app's private storage and are not uploaded. There are no ads, no analytics and no account.
 
 ## Tech stack
 
@@ -95,7 +92,6 @@ then only to your own Drive. There are no ads, no analytics and no account.
 | Viewer | [Jetpack PDF](https://developer.android.com/jetpack/androidx/releases/pdf) (`androidx.pdf`) |
 | Scanner | CameraX, OpenCV with a bundled DocAligner model, ZXing (QR codes) |
 | OCR | ML Kit Text Recognition (on-device) |
-| Sync | Google Identity authorization, Drive REST API v3 |
 | Blur | [Haze](https://github.com/chrisbanes/haze) |
 
 ## Build
@@ -116,8 +112,7 @@ PDF_TOOLS_UPLOAD_KEY_ALIAS=…
 PDF_TOOLS_UPLOAD_KEY_PASSWORD=…
 ```
 
-Without it, release builds are signed with the debug key. Google Drive sync needs an Android OAuth client for the
-package name and your signing SHA-1 in Google Cloud.
+Without it, release builds are signed with the debug key.
 
 ## Releases
 
@@ -126,7 +121,7 @@ and attached to a GitHub release with the `gh` CLI. `./gradlew :app:bundleReleas
 
 ```bash
 ./gradlew :app:assembleRelease -PallAbis
-gh release create v2.1.0 app/build/outputs/apk/release/*.apk --title "PDF Tools v2.1.0"
+gh release create v3.0.1 app/build/outputs/apk/release/*.apk --title "PDF Studio v3.0.1"
 ```
 
 ## Tests

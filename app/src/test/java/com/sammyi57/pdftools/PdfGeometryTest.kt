@@ -2,6 +2,7 @@ package com.sammyi57.pdftools
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.roundToInt
 
@@ -57,5 +58,98 @@ class PdfGeometryTest {
   @Test
   fun foldsTextHelveticaCantWrite() {
     assertEquals("Total Rs. 500 - \"ok\" ", winAnsi("Total ₹500 — “ok” ✓"))
+  }
+
+  @Test
+  fun ocrWordsKeepTableRowsAndColumnsInReadingOrder() {
+    fun word(text: String, left: Float, top: Float) = OcrWord(text, left, top, left + 0.1f, top + 0.03f)
+    val lines = listOf(
+      OcrLine(0.302f, 0.60f, listOf(word("2026", 0.60f, 0.302f))),
+      OcrLine(0.105f, 0.60f, listOf(word("Valor", 0.60f, 0.105f))),
+      OcrLine(0.300f, 0.10f, listOf(word("R$", 0.10f, 0.300f))),
+      OcrLine(0.100f, 0.10f, listOf(word("Data", 0.10f, 0.100f))),
+    )
+    assertEquals(listOf("Data", "Valor", "R$", "2026"), orderOcrLines(lines).map { it.text })
+    val rows = groupOcrTableRows(lines)
+    assertEquals(2, rows.size)
+    assertEquals(listOf(2, 2), rows.map { it.cells.size })
+    assertEquals(listOf("Data", "Valor"), rows[0].cells.map { it.words.joinToString(" ") { w -> w.text } })
+    assertEquals(listOf("R$", "2026"), rows[1].cells.map { it.words.joinToString(" ") { w -> w.text } })
+  }
+
+  @Test
+  fun splitsAdjacentGradeAndTimeWhenMlKitReturnsOneToken() {
+    val pieces = splitOcrNumericTimeWord(OcrWord("24.00GG:50", 0.10f, 0.20f, 0.30f, 0.23f))
+    assertEquals(listOf("24.00", "GG:50"), pieces.map { it.text })
+    assertTrue(pieces[1].left > pieces[0].right)
+    val row = groupOcrTableRows(listOf(OcrLine(0.2f, 0.1f, pieces))).single()
+    assertEquals(2, row.cells.size)
+  }
+
+  @Test
+  fun nearbyTimeCellsStaySeparateFromAdjacentGrades() {
+    val row = groupOcrTableRows(
+      listOf(
+        OcrLine(
+          0.2f, 0.1f,
+          listOf(
+            OcrWord("24.00", 0.10f, 0.20f, 0.16f, 0.23f),
+            OcrWord("GG:50", 0.165f, 0.20f, 0.23f, 0.23f),
+          ),
+        ),
+      ),
+    ).single()
+    assertEquals(2, row.cells.size)
+    assertEquals(listOf("24.00", "GG:50"), row.cells.map { it.words.joinToString(" ") { word -> word.text } })
+  }
+
+  @Test
+  fun ocrTableKeepsWordsInsideSameCellTogether() {
+    fun word(text: String, left: Float) = OcrWord(text, left, 0.2f, left + 0.06f, 0.23f)
+    val lines = listOf(
+      OcrLine(0.2f, 0.1f, listOf(word("Total", 0.10f), word("geral", 0.17f), word("R$ 1250", 0.65f))),
+    )
+    val row = groupOcrTableRows(lines).single()
+    assertEquals(2, row.cells.size)
+    assertEquals(listOf("Total", "geral"), row.cells[0].words.map { it.text })
+    assertEquals("R$ 1250", row.cells[1].words.single().text)
+  }
+
+  @Test
+  fun classifiesNumericDateTimeAndCurrencyCells() {
+    assertEquals(OcrCellKind.NUMBER, classifyOcrCell("1.250,50"))
+    assertEquals(OcrCellKind.CURRENCY, classifyOcrCell("R$ 1.250,50"))
+    assertEquals(OcrCellKind.DATE, classifyOcrCell("26/12/2026"))
+    assertEquals(OcrCellKind.TIME, classifyOcrCell("08:45"))
+    assertEquals(OcrCellKind.OTHER, classifyOcrCell("Matemática"))
+  }
+
+  @Test
+  fun recognizesMalformedNumericLookingCellsForSecondaryOcr() {
+    assertEquals(OcrCellKind.TIME, classifyOcrCandidate("C1:40"))
+    assertEquals(OcrCellKind.TIME, classifyOcrCandidate("GG:50"))
+    assertEquals(OcrCellKind.TIME, classifyOcrCandidate("(:0:50"))
+    assertEquals(OcrCellKind.DATE, classifyOcrCandidate("2G/12/2O26"))
+    assertEquals(OcrCellKind.TIME, classifyOcrCandidate("C1.40"))
+    assertEquals("01:40", normalizeOcrNumericCandidate("C1:40"))
+    assertEquals("01:40", normalizeOcrNumericCandidate("C1.40"))
+    assertEquals("00:50", normalizeOcrNumericCandidate("GG:50"))
+    assertEquals(OcrCellKind.OTHER, classifyOcrCandidate("Matemática"))
+  }
+
+  @Test
+  fun acceptsOnlyStrictAndDigitConsistentSecondaryReads() {
+    assertEquals(true, isPlausibleOcrAlternative("C1:40", "01:40"))
+    assertEquals(true, isPlausibleOcrAlternative("GG:50", "00:50"))
+    assertEquals(true, isPlausibleOcrAlternative("GG:50", "G:50"))
+    assertEquals("00:50", normalizeOcrAlternative("G:50", OcrCellKind.TIME))
+    assertEquals(true, isPlausibleOcrAlternative("2G/12/2O26", "20/12/2026"))
+    assertEquals(true, isPlausibleOcrAlternative("C1.40", "C1.40"))
+    assertEquals(true, isPlausibleOcrAlternative("C1.40", "01.40"))
+    assertEquals("01:40", normalizeOcrAlternative("01.40", OcrCellKind.TIME))
+    assertEquals(true, isPlausibleOcrAlternative("1.250,50", "1.250,50"))
+    assertEquals(false, isPlausibleOcrAlternative("C1:40", "11:40"))
+    assertEquals(false, isPlausibleOcrAlternative("Total", "100"))
+    assertEquals(false, isPlausibleOcrAlternative("1.250,50", "Matemática"))
   }
 }

@@ -144,7 +144,7 @@ fun MarkupBar(hasSelection: Boolean, pen: Boolean, color: Int, onMark: (MarkKind
 
 /** Writes the marks into the PDF as annotations, with appearances, so they show in any viewer. */
 fun writeMarks(src: File, password: String?, marks: List<Mark>, out: File) {
-  PDDocument.load(src, password ?: "").use { doc ->
+  loadPdfDocument(src, password ?: "").use { doc ->
     doc.isAllSecurityToBeRemoved = doc.isEncrypted // the copy is saved unlocked, as every tool here does
     for (m in marks) {
       val page = doc.getPage(m.page)
@@ -175,7 +175,7 @@ fun writeMarks(src: File, password: String?, marks: List<Mark>, out: File) {
       a.color = rgb
       a.isPrinted = true
       a.setCreationDate(Calendar.getInstance())
-      a.titlePopup = "PDF Tools"
+      a.titlePopup = "PDF Studio"
       page.annotations = page.annotations.apply { add(a) } // set back: a page with no /Annots yet gets a detached list
       a.constructAppearances(doc)
     }

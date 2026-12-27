@@ -17,11 +17,14 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.border
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -73,6 +76,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -135,7 +139,7 @@ import kotlin.math.roundToInt
 
 // ── Formatting ──────────────────────────────────────────────────────────────
 
-/** A string resource outside composition (catalogues, engine errors, notifications): the phone's language. */
+/** A string resource outside composition (catalogues, engine errors, notifications): Brazilian Portuguese. */
 // JVM unit tests run the engine with no Context: there a message is just its resource id.
 private fun res() = runCatching { appContext }.getOrNull()?.resources
 fun str(@androidx.annotation.StringRes id: Int, vararg args: Any): String = res()?.getString(id, *args) ?: "#$id"
@@ -205,17 +209,51 @@ fun Modifier.tap(
   label: String? = null,
   onLongClick: (() -> Unit)? = null,
   onClick: () -> Unit,
-): Modifier = composed {
-  val source = remember { MutableInteractionSource() }
-  val down by source.collectIsPressedAsState()
-  val scale by animateFloatAsState(if (down) scaleTo else 1f, spring(0.55f, Spring.StiffnessMediumLow), label = "press")
-  this
-    .graphicsLayer { scaleX = scale; scaleY = scale }
-    .then(if (pressed != null && down) Modifier.background(pressed, shape) else Modifier)
-    .combinedClickable(
-      interactionSource = source, indication = null, enabled = enabled, onClickLabel = label,
-      onLongClick = onLongClick, onClick = onClick,
-    )
+): Modifier {
+  // Most rows need only hit testing. Avoid a remembered interaction source and an animation state for every item.
+  if (pressed == null) {
+    val input = if (onLongClick == null) {
+      Modifier.clickable(
+        interactionSource = null, indication = null, enabled = enabled,
+        onClickLabel = label, onClick = onClick,
+      )
+    } else {
+      Modifier.combinedClickable(
+        interactionSource = null, indication = null, enabled = enabled,
+        onClickLabel = label, onLongClick = onLongClick, onClick = onClick,
+      )
+    }
+    return this.then(input)
+  }
+
+  return composed {
+    val source = remember { MutableInteractionSource() }
+    val down by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (down) scaleTo else 1f, tween(75), label = "press")
+    this
+      .graphicsLayer { scaleX = scale; scaleY = scale }
+      .then(if (down) Modifier.background(pressed, shape) else Modifier)
+      .combinedClickable(
+        interactionSource = source, indication = null, enabled = enabled, onClickLabel = label,
+        onLongClick = onLongClick, onClick = onClick,
+      )
+  }
+}
+
+/**
+ * Fades and lifts content in after a short stagger. Kept as a shared utility for screen sections.
+ */
+@Composable
+fun Stagger(index: Int, content: @Composable () -> Unit) {
+  var played by rememberSaveable { mutableStateOf(false) }
+  val t = remember { Animatable(if (played) 1f else 0f) }
+  LaunchedEffect(Unit) {
+    if (played) return@LaunchedEffect
+    played = true
+    delay(60L * index.coerceAtMost(8))
+    t.animateTo(1f, tween(380))
+  }
+  Box(Modifier.graphicsLayer { alpha = t.value; translationY = (1 - t.value) * 24f }) { content() }
 }
 
 // ── Text ────────────────────────────────────────────────────────────────────
@@ -291,6 +329,24 @@ fun Screen(bottom: Dp = LocalBottomRoom.current, top: Boolean = true, content: @
         Box(Modifier.navigationBarsPadding()) { node?.invoke() }
       }
     }
+  }
+}
+
+/** Lazy scrolling surface for long screens. Only visible rows are composed and measured. */
+@Composable
+fun LazyScreen(
+  bottom: Dp = LocalBottomRoom.current,
+  top: Boolean = true,
+  content: LazyListScope.() -> Unit,
+) {
+  Box(Modifier.fillMaxSize().background(c.bg)) {
+    LazyColumn(
+      modifier = Modifier.fillMaxSize().imePadding()
+        .then(if (top) Modifier.statusBarsPadding() else Modifier)
+        .navigationBarsPadding(),
+      contentPadding = PaddingValues(start = 18.dp, top = 2.dp, end = 18.dp, bottom = bottom),
+      content = content,
+    )
   }
 }
 
@@ -427,7 +483,7 @@ fun Btn(
     BtnKind.Danger, BtnKind.Accent -> c.accent to c.onAccent // dark text on Tangerine reads better than white
   }
   val shape = CircleShape
-  val alpha by animateFloatAsState(if (enabled) 1f else 0.35f, tween(180), label = "btn")
+  val alpha by animateFloatAsState(if (enabled) 1f else 0.35f, tween(70), label = "btn")
   Row(
     modifier
       .height(height)
@@ -457,9 +513,9 @@ fun Spinner(color: Color = c.ink, size: Dp = 22.dp, modifier: Modifier = Modifie
 @Composable
 fun Chip(label: String, active: Boolean, onClick: () -> Unit) {
   val shape = CircleShape
-  val on by animateFloatAsState(if (active) 1f else 0f, tween(200), label = "chip")
-  val line by androidx.compose.animation.animateColorAsState(if (active) Color.Transparent else c.lineStrong, tween(200), label = "chipLine")
-  val fg by androidx.compose.animation.animateColorAsState(if (active) c.onAccent else c.ink, tween(200), label = "chipText")
+  val on by animateFloatAsState(if (active) 1f else 0f, tween(70), label = "chip")
+  val line by androidx.compose.animation.animateColorAsState(if (active) Color.Transparent else c.lineStrong, tween(70), label = "chipLine")
+  val fg by androidx.compose.animation.animateColorAsState(if (active) c.onAccent else c.ink, tween(70), label = "chipText")
   Box(
     Modifier.tap(shape = shape, scaleTo = 0.93f, onClick = onClick).background(c.accent.copy(alpha = on), shape)
       .border(1.dp, line, shape).padding(horizontal = 15.dp, vertical = 7.dp),
@@ -504,12 +560,12 @@ fun <K> Segmented(
   val accent = c.accent
   BoxWithConstraints(modifier.fillMaxWidth().background(c.sunken, CircleShape).border(0.6.dp, c.line, CircleShape).padding(4.dp)) {
     val w = maxWidth / choices.size
-    val x by animateDpAsState(w * index, spring(0.8f, Spring.StiffnessMediumLow), label = "seg")
+    val x by animateDpAsState(w * index, tween(90), label = "seg")
     Box(Modifier.offset(x = x).size(w, 40.dp).shadow(4.dp, CircleShape, ambientColor = accent, spotColor = accent).background(accent, CircleShape))
     Row {
       choices.forEachIndexed { i, (k, label) ->
         val on = i == index
-        val fg by androidx.compose.animation.animateColorAsState(if (on) c.onAccent else c.sub, tween(200), label = "segText")
+        val fg by androidx.compose.animation.animateColorAsState(if (on) c.onAccent else c.sub, tween(70), label = "segText")
         Row(
           Modifier.size(w, 40.dp).tap(shape = CircleShape, scaleTo = 0.95f) { onChange(k) },
           horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
@@ -650,7 +706,7 @@ fun AppDialog(onDismiss: () -> Unit, title: String, subtitle: String? = null, co
     ) {
       AnimatedVisibility(
         shown,
-        enter = fadeIn(tween(160)) + scaleIn(spring(0.7f, Spring.StiffnessMedium), initialScale = 0.9f),
+        enter = fadeIn(tween(70)) + scaleIn(tween(90), initialScale = 0.9f),
       ) {
         val shape = RoundedCornerShape(Radius.card)
         Column(
@@ -737,7 +793,7 @@ fun FullSheet(onDismiss: () -> Unit, bg: Color = c.bg, content: @Composable () -
     val shown = remember { MutableTransitionState(false) }.apply { targetState = true }
     AnimatedVisibility(
       shown,
-      enter = slideInVertically(tween(380, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f))) { it / 4 } + fadeIn(tween(220)),
+      enter = slideInVertically(tween(95, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f))) { it / 4 } + fadeIn(tween(75)),
     ) {
       Box(Modifier.fillMaxSize().background(bg)) { content() }
     }
@@ -870,7 +926,7 @@ fun <T> Reorderable(
         val k = keyOf(it)
         key(k) {
           val dragged = state.dragging == k
-          val lift by animateFloatAsState(if (dragged) 1.04f else 1f, spring(0.6f), label = "lift")
+          val lift by animateFloatAsState(if (dragged) 1.04f else 1f, tween(90), label = "lift")
           val gesture = Modifier.pointerInput(k) {
             val start = { _: Offset -> state.dragging = k; state.delta = Offset.Zero }
             val end = { if (state.dragging == k) { state.dragging = null; state.delta = Offset.Zero; reorder(state.order.toList()) } }
@@ -930,7 +986,7 @@ fun Modifier.animatePlacement(enabled: Boolean = true): Modifier = composed {
         if (a.targetValue != t || a.value != t) scope.launch { a.snapTo(t) }
         return@offset IntOffset.Zero
       }
-      if (a.targetValue != t) scope.launch { a.animateTo(t, spring(0.8f, Spring.StiffnessMediumLow)) }
+      if (a.targetValue != t) scope.launch { a.animateTo(t, tween(90)) }
       a.value - t
     }
 }

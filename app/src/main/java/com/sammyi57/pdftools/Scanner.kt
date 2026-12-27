@@ -149,7 +149,7 @@ fun Scanner(id: String?) {
   Box(Modifier.fillMaxSize().background(ScanUi.bg)) {
     // Review needs pages; with none, the camera is the only useful screen.
     AnimatedContent(capture || doc.pages.isEmpty(), label = "scan", transitionSpec = {
-      (fadeIn(tween(260)) + scaleIn(tween(320), initialScale = 0.96f)) togetherWith fadeOut(tween(160))
+      (fadeIn(tween(130)) + scaleIn(tween(140), initialScale = 0.96f)) togetherWith fadeOut(tween(100))
     }) { camera ->
       if (camera) {
         Capture(
@@ -279,7 +279,7 @@ private fun Capture(
       track.armed = false
       busy = true
       scope.launch {
-        launch { flashFx.snapTo(1f); flashFx.animateTo(0f, tween(260)) }
+        launch { flashFx.snapTo(1f); flashFx.animateTo(0f, tween(130)) }
         try {
           val photo = camera.takePicture()
           track.captured = photo.corners

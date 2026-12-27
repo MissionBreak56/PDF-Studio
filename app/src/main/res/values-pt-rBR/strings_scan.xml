@@ -58,7 +58,7 @@
   <string name="scan_switch_front">Trocar para a câmera frontal</string>
   <string name="scan_auto_off_action">Desativar captura automática</string>
   <string name="scan_auto_on_action">Ativar captura automática</string>
-  <string name="scan_auto">Auto</string>
+  <string name="scan_auto">Automático</string>
   <string name="scan_manual">Manual</string>
   <string name="scan_camera_access">Permita o acesso à câmera para digitalizar documentos.</string>
   <string name="scan_open_settings">Abrir Configurações</string>
@@ -161,7 +161,7 @@
   <string name="scan_clear">Limpar</string>
   <string name="scan_pen_size">Tamanho %d</string>
   <string name="scan_paper_color">Cor do papel</string>
-  <string name="scan_swatch_auto">Auto</string>
+  <string name="scan_swatch_auto">Automático</string>
   <string name="scan_choose_color">Escolha uma cor</string>
   <string name="scan_pick_color">Escolha uma cor na página</string>
   <string name="scan_hint_sampling">Toque na página para usar a cor dela.</string>

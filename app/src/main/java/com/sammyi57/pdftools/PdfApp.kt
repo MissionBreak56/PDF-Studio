@@ -55,7 +55,7 @@ object DefaultPdf {
   }
 
   /**
-   * Opens a small PDF the way any app would. With no default set, the phone shows its app picker: choosing PDF Tools
+   * Opens a small PDF the way any app would. With no default set, the phone shows its app picker: choosing PDF Studio
    * and "Always" makes it the default, and the PDF then opens in our viewer.
    */
   fun ask() {
@@ -73,15 +73,15 @@ object DefaultPdf {
   }
 
   private fun sample(): File {
-    val f = File(appContext.cacheDir, "Welcome to PDF Tools.pdf")
+    val f = File(appContext.cacheDir, "Bem-vindo ao PDF Studio.pdf")
     if (f.exists()) return f
     PDDocument().use { d ->
       val page = PDPage(PDRectangle.A4)
       d.addPage(page)
       PDPageContentStream(d, page).use { s ->
-        s.beginText(); s.setFont(PDType1Font.HELVETICA_BOLD, 24f); s.newLineAtOffset(56f, 740f); s.showText("PDF Tools opens your PDFs now"); s.endText()
+        s.beginText(); s.setFont(PDType1Font.HELVETICA_BOLD, 24f); s.newLineAtOffset(56f, 740f); s.showText("O PDF Studio abre seus PDFs agora"); s.endText()
         s.beginText(); s.setFont(PDType1Font.HELVETICA, 13f); s.newLineAtOffset(56f, 712f)
-        s.showText("Tap the toolbox at the top of any PDF to merge, sign, compress, protect and more."); s.endText()
+        s.showText("Toque na caixa de ferramentas no topo de qualquer PDF para unir, assinar, comprimir, proteger e muito mais."); s.endText()
       }
       d.save(f)
     }
@@ -89,7 +89,7 @@ object DefaultPdf {
   }
 }
 
-/** Settings → Default PDF app: says who opens PDFs now, and gets PDF Tools chosen. */
+/** Settings → Default PDF app: says who opens PDFs now, and gets PDF Studio chosen. */
 @Composable
 fun DefaultPdfRow() {
   var holder by remember { mutableStateOf(DefaultPdf.holder()) }
@@ -97,7 +97,7 @@ fun DefaultPdfRow() {
   var other by remember { mutableStateOf<DefaultPdf.Holder.Other?>(null) }
   val h = holder
   ListRow(
-    stringResource(R.string.app_default_pdf), first = true, lead = { Lead(I.filePdfBox) }, value = if (h == DefaultPdf.Holder.Us) "PDF Tools" else null,
+    stringResource(R.string.app_default_pdf), first = true, lead = { Lead(I.filePdfBox) }, value = if (h == DefaultPdf.Holder.Us) "PDF Studio" else null,
     subtitle = when (h) {
       DefaultPdf.Holder.Us -> stringResource(R.string.app_default_pdf_us)
       DefaultPdf.Holder.Nobody -> stringResource(R.string.app_default_pdf_nobody)

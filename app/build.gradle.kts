@@ -11,12 +11,12 @@ android {
   compileSdkExtension = 19 // Jetpack PDF 1.0.0-alpha18 builds against the PDF APIs added in SDK extension 19
 
   defaultConfig {
-    // Same id and storage layout as the Expo app, so this build installs over it and keeps its files, scans and Drive link.
-    applicationId = "com.sammyi57.pdftools"
+    // Same id and storage layout as the Expo app, so this build installs over it and keeps its files and scans.
+    applicationId = "com.pdfstudio.app"
     minSdk = 24
     targetSdk = 36
-    versionCode = 3
-    versionName = "2.1.0"
+    versionCode = 5
+    versionName = "3.0.1"
     // OpenCV ships a native lib per ABI; one keeps the APK small. `-PallAbis` (the release workflow) builds an APK per
     // ABI plus a universal one instead.
     if (!project.hasProperty("allAbis")) ndk { abiFilters += "arm64-v8a" }
@@ -66,8 +66,7 @@ android {
     targetCompatibility = JavaVersion.VERSION_17
   }
   buildFeatures { compose = true }
-  // The app follows the phone's language; on Android 13+ it can also be picked per app in system settings.
-  androidResources { generateLocaleConfig = true }
+  // The app is fixed to Brazilian Portuguese and dark appearance.
   packaging { jniLibs { useLegacyPackaging = true } }
 }
 
@@ -92,10 +91,9 @@ dependencies {
   implementation("androidx.activity:activity-compose:1.11.0")
   implementation("androidx.navigation:navigation-compose:2.9.4")
   implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.2")
+  implementation("androidx.exifinterface:exifinterface:1.4.2")
   implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
-  implementation("dev.chrisbanes.haze:haze:1.7.0") // frosted-glass blur behind the tab bar (Compose has no backdrop blur); 1.7.3 needs compileSdk 37
   implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-  implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
 
   // Scanner: camera, page detection and filters (OpenCV + the bundled DocAligner model), QR codes.
   val camerax = "1.6.0"
@@ -103,6 +101,7 @@ dependencies {
   implementation("androidx.camera:camera-camera2:$camerax")
   implementation("androidx.camera:camera-lifecycle:$camerax")
   implementation("androidx.camera:camera-view:$camerax")
+  implementation("com.google.guava:guava:33.8.0-android") // CameraX focus/metering completion type
   implementation("org.opencv:opencv:4.12.0")
   implementation("com.google.zxing:core:3.5.3")
 
@@ -110,13 +109,10 @@ dependencies {
   implementation("com.tom-roush:pdfbox-android:2.0.27.0")
   implementation("com.google.mlkit:text-recognition:16.0.1")
 
-  // The in-app viewer: Jetpack's PDF viewer (the Drive viewer's engine) with text selection, search, zoom and links.
+  // The in-app viewer: Jetpack's PDF viewer (the system PDF viewer engine) with text selection, search, zoom and links.
   // It needs Android 12 with the PDF system update; older phones keep opening PDFs in their own viewer.
   implementation("androidx.pdf:pdf-compose:1.0.0-alpha18")
   implementation("androidx.pdf:pdf-document-service:1.0.0-alpha18")
-
-  // Google Drive sync: Identity AuthorizationClient for a drive.file token.
-  implementation("com.google.android.gms:play-services-auth:22.0.0")
 
   testImplementation("junit:junit:4.13.2")
   androidTestImplementation("androidx.test:runner:1.7.0")

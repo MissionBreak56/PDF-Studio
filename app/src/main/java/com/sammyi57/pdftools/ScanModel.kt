@@ -60,7 +60,7 @@ data class ScanDoc(
   val saved: SavedScan? = null, // state at the last Save PDF, for "Discard changes"
 )
 
-// Labels are string resource ids, resolved where they're shown so they follow the app language.
+// Labels are string resource ids, resolved where they're shown in Brazilian Portuguese.
 val KIND_LABEL = linkedMapOf(
   "whiteboard" to R.string.scan_kind_whiteboard, "book" to R.string.scan_kind_book, "doc" to R.string.scan_kind_document,
   "id" to R.string.scan_kind_id_card, "card" to R.string.scan_kind_business_card,

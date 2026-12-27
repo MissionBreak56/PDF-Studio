@@ -363,6 +363,14 @@ class AllToolsTest {
     }
     assertTrue(docx.length() > 0)
     assertTrue("pages come through as text or pictures", xml.contains("<w:p>"))
+    val imageBlocks = readDocxBlocks(docx.path)
+    assertTrue("scanned/image pages can be previewed", imageBlocks.any { it is DocxBlock.Picture })
+    val textPdf = File(appContext.cacheDir, "export-text-test.pdf").apply {
+      writeBytes(sample(listOf("This document contains enough extracted text to be displayed in the built-in Word preview."), rich = false))
+    }
+    val textDocx = pdfToDocx(textPdf.path)
+    val textBlocks = readDocxBlocks(textDocx.path)
+    assertTrue("editable text pages can be previewed", textBlocks.any { it is DocxBlock.Text && it.value.contains("built-in Word preview") })
     val jpgs = pdfToJpeg(f.path)
     assertTrue(jpgs.name.endsWith(".zip"))
     assertEquals(6, ZipInputStream(jpgs.inputStream()).use { s -> generateSequence { s.nextEntry }.count() })

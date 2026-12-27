@@ -30,25 +30,48 @@ object DocModel {
   fun corners(rgb: Mat): Array<Point>? {
     val n = net ?: load() ?: return null
     val input = Mat()
-    Imgproc.resize(rgb, input, Size(SIZE, SIZE), 0.0, 0.0, Imgproc.INTER_AREA)
-    n.setInput(Dnn.blobFromImage(input, 1 / 255.0, Size(SIZE, SIZE), Scalar(0.0), false, false))
-    val out = n.forward() // 1 x 4 x 128 x 128, sigmoid
-    input.release()
-    val hw = out.size(2)
-    val data = FloatArray(4 * hw * hw)
-    out.get(intArrayOf(0, 0, 0, 0), data)
-    out.release()
-    val pts = Array(4) { c -> peak(data, c * hw * hw, hw) ?: return null }
-    val q = PageDetector.order(pts)
-    val area = Imgproc.contourArea(MatOfPoint2f(*q))
-    if (area < 0.05 || !Imgproc.isContourConvex(MatOfPoint(*q.map { Point(it.x * 1000, it.y * 1000) }.toTypedArray()))) return null
-    return q
+    try {
+      Imgproc.resize(rgb, input, Size(SIZE, SIZE), 0.0, 0.0, Imgproc.INTER_AREA)
+      val blob = Dnn.blobFromImage(input, 1 / 255.0, Size(SIZE, SIZE), Scalar(0.0), false, false)
+      val out = try {
+        n.setInput(blob)
+        n.forward() // 1 x 4 x 128 x 128, sigmoid
+      } finally {
+        blob.release()
+      }
+      try {
+        val hw = out.size(2)
+        val data = FloatArray(4 * hw * hw)
+        out.get(intArrayOf(0, 0, 0, 0), data)
+        val pts = Array(4) { c -> peak(data, c * hw * hw, hw) ?: return null }
+        val q = PageDetector.order(pts)
+        val contour = MatOfPoint2f(*q)
+        val convex = MatOfPoint(*q.map { Point(it.x * 1000, it.y * 1000) }.toTypedArray())
+        try {
+          val area = Imgproc.contourArea(contour)
+          if (area < 0.05 || !Imgproc.isContourConvex(convex)) return null
+          return q
+        } finally {
+          contour.release()
+          convex.release()
+        }
+      } finally {
+        out.release()
+      }
+    } finally {
+      input.release()
+    }
   }
 
   private fun load(): Net? {
     if (failed) return null
     return try {
-      Dnn.readNetFromONNX(MatOfByte(*source!!.invoke())).also { net = it }
+      val bytes = MatOfByte(*source!!.invoke())
+      try {
+        Dnn.readNetFromONNX(bytes).also { net = it }
+      } finally {
+        bytes.release()
+      }
     } catch (e: Exception) {
       failed = true // fall back to the classical detector for this session
       null
@@ -58,20 +81,20 @@ object DocModel {
   // Confidence-weighted centroid of the largest above-threshold blob in one corner's heatmap, as a fraction.
   private fun peak(data: FloatArray, offset: Int, hw: Int): Point? {
     val mask = Mat(hw, hw, CvType.CV_8U)
-    val bytes = ByteArray(hw * hw) { if (data[offset + it] >= THRESHOLD) 1 else 0 }
-    mask.put(0, 0, bytes)
     val labels = Mat()
     val stats = Mat()
     val cents = Mat()
-    val count = Imgproc.connectedComponentsWithStats(mask, labels, stats, cents)
-    var best = -1
-    var bestArea = 0.0
-    for (i in 1 until count) {
-      val a = stats.get(i, Imgproc.CC_STAT_AREA)[0]
-      if (a > bestArea) { bestArea = a; best = i }
-    }
-    var result: Point? = null
-    if (best > 0) {
+    try {
+      val bytes = ByteArray(hw * hw) { if (data[offset + it] >= THRESHOLD) 1 else 0 }
+      mask.put(0, 0, bytes)
+      val count = Imgproc.connectedComponentsWithStats(mask, labels, stats, cents)
+      var best = -1
+      var bestArea = 0.0
+      for (i in 1 until count) {
+        val a = stats.get(i, Imgproc.CC_STAT_AREA)[0]
+        if (a > bestArea) { bestArea = a; best = i }
+      }
+      if (best <= 0) return null
       val lab = IntArray(hw * hw)
       labels.get(0, 0, lab)
       var sx = 0.0; var sy = 0.0; var sw = 0.0
@@ -79,10 +102,10 @@ object DocModel {
         val wgt = data[offset + i].toDouble()
         sx += (i % hw) * wgt; sy += (i / hw) * wgt; sw += wgt
       }
-      if (sw > 0) result = Point((sx / sw + 0.5) / hw, (sy / sw + 0.5) / hw)
+      return if (sw > 0) Point((sx / sw + 0.5) / hw, (sy / sw + 0.5) / hw) else null
+    } finally {
+      listOf(mask, labels, stats, cents).forEach { it.release() }
     }
-    listOf(mask, labels, stats, cents).forEach { it.release() }
-    return result
   }
 
 }

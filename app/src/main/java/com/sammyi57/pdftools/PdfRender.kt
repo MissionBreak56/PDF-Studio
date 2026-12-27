@@ -34,6 +34,7 @@ import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.security.MessageDigest
@@ -87,14 +88,208 @@ private fun mentionsEncrypt(f: File): Boolean = RandomAccessFile(f, "r").use { r
 private fun PdfRenderer.Page.writeJpeg(width: Int, quality: Int, sink: OutputStream) {
   val height = (this.height * width.toFloat() / this.width).toInt().coerceAtLeast(1)
   val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888) // the only format PdfRenderer accepts
-  bitmap.eraseColor(Color.WHITE) // PDFs assume white paper; the bitmap starts transparent
-  render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-  bitmap.compress(Bitmap.CompressFormat.JPEG, quality, sink)
-  bitmap.recycle()
+  try {
+    bitmap.eraseColor(Color.WHITE) // PDFs assume white paper; the bitmap starts transparent
+    render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+    if (!bitmap.compress(Bitmap.CompressFormat.JPEG, quality, sink)) {
+      throw IOException("Could not encode the PDF page thumbnail")
+    }
+  } finally {
+    if (!bitmap.isRecycled) bitmap.recycle()
+  }
 }
 
 // The invisible text layer is written in Helvetica, which only encodes WinAnsi.
 private fun ocrText(s: String) = winAnsi(s).trim()
+
+internal data class OcrWord(
+  val text: String,
+  val left: Float,
+  val top: Float,
+  val right: Float,
+  val bottom: Float,
+  val confidence: Float = 0f,
+)
+
+internal fun splitOcrNumericTimeWord(word: OcrWord): List<OcrWord> {
+  val match = Regex("^([0-9]{1,2}[.,][0-9]{2})([OQDGCI0-9]{1,2}:\\d{2})$").matchEntire(word.text.trim().uppercase())
+    ?: return listOf(word)
+  val grade = match.groupValues[1]
+  val time = match.groupValues[2]
+  val splitX = word.left + (word.right - word.left) * (grade.length.toFloat() / (grade.length + time.length))
+  val gap = minOf((word.right - word.left) * 0.06f, 0.006f)
+  return listOf(
+    word.copy(text = grade, right = splitX - gap / 2f),
+    word.copy(text = time, left = splitX + gap / 2f),
+  )
+}
+internal enum class OcrCellKind { NUMBER, CURRENCY, DATE, TIME, OTHER }
+
+private fun strictOcrCellKind(text: String): OcrCellKind {
+  val compact = text.trim().replace("\\s+".toRegex(), "").uppercase()
+  if (Regex("^\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4}$").matches(compact)) return OcrCellKind.DATE
+  if (Regex("^\\d{1,2}:\\d{2}(:\\d{2})?$").matches(compact)) return OcrCellKind.TIME
+  if (Regex("^(R\\$|US\\$|€|£)?-?\\d[\\d.,/%-]*$").matches(compact)) {
+    return if (Regex("^(R\\$|US\\$|€|£)").containsMatchIn(compact)) OcrCellKind.CURRENCY else OcrCellKind.NUMBER
+  }
+  return OcrCellKind.OTHER
+}
+
+/** Normalize common OCR look-alikes only to decide whether a malformed cell deserves a second read. */
+internal fun normalizeOcrNumericCandidate(text: String): String {
+  val compactSource = text.trim().uppercase().replace(" ", "")
+  val timeWithMisreadPrefix = Regex("^[OQDGCI][0-9]?[.,][0-9]{2}$").matches(compactSource)
+  val mapped = buildString {
+    for (char in text.trim().uppercase()) append(
+      when (char) {
+        'O', 'Q', 'D', 'G', 'C' -> '0'
+        'I', 'L', '|' -> '1'
+        'S' -> '5'
+        'B' -> '8'
+        else -> char
+      },
+    )
+  }
+  val sourceAlphaNumeric = mapped.count(Char::isLetterOrDigit)
+  val retainedAlphaNumeric = mapped.count { it.isDigit() || it == 'R' }
+  if (sourceAlphaNumeric == 0 || retainedAlphaNumeric.toFloat() / sourceAlphaNumeric < 0.65f) return ""
+  val allowed = mapped.trim { it !in "0123456789.,:/%+-€£\$R" }
+  val cleaned = allowed.trimStart(':', '.', ',', '/').trimEnd(':', '.', ',', '/')
+  return if (timeWithMisreadPrefix) cleaned.replace('.', ':').replace(',', ':') else cleaned
+}
+
+internal fun classifyOcrCell(text: String): OcrCellKind = strictOcrCellKind(text)
+
+internal fun classifyOcrCandidate(text: String): OcrCellKind {
+  val exact = strictOcrCellKind(text)
+  return if (exact != OcrCellKind.OTHER) exact else strictOcrCellKind(normalizeOcrNumericCandidate(text))
+}
+
+internal fun normalizeOcrAlternative(text: String, expected: OcrCellKind): String {
+  val normalized = normalizeOcrNumericCandidate(text)
+  if (expected != OcrCellKind.TIME) return normalized
+  val withSeparator = if (Regex("^\\d{1,2}[.,]\\d{2}$").matches(normalized)) {
+    normalized.replace('.', ':').replace(',', ':')
+  } else normalized
+  val time = Regex("^(\\d{1,2}):(\\d{2})$").matchEntire(withSeparator) ?: return withSeparator
+  return time.groupValues[1].padStart(2, '0') + ":" + time.groupValues[2]
+}
+
+internal fun isPlausibleOcrAlternative(original: String, alternative: String): Boolean {
+  val expected = classifyOcrCandidate(original)
+  val normalizedOriginal = normalizeOcrAlternative(original, expected)
+  val normalizedAlternative = normalizeOcrAlternative(alternative, expected)
+  if (expected == OcrCellKind.OTHER || strictOcrCellKind(normalizedAlternative) != expected) return false
+  val oldDigits = normalizedOriginal.filter(Char::isDigit)
+  val newDigits = normalizedAlternative.filter(Char::isDigit)
+  return oldDigits.isNotEmpty() && oldDigits == newDigits
+}
+internal data class OcrLine(val top: Float, val left: Float, val words: List<OcrWord>)
+internal data class OcrCell(val words: List<OcrWord>, val left: Float, val right: Float)
+internal data class OcrTableRow(val cells: List<OcrCell>, val top: Float, val bottom: Float)
+
+/**
+ * Reconstruct rows and likely cells from word boxes. A gap substantially wider than normal inter-word spacing
+ * marks a cell boundary; coordinates remain untouched for the invisible PDF text layer.
+ */
+internal fun groupOcrTableRows(lines: List<OcrLine>): List<OcrTableRow> {
+  data class MutableRow(val words: MutableList<OcrWord>, var top: Float, var bottom: Float)
+  val rows = mutableListOf<MutableRow>()
+  for (line in lines.sortedWith(compareBy<OcrLine> { it.top }.thenBy { it.left })) {
+    if (line.words.isEmpty()) continue
+    for (word in line.words) {
+      val height = (word.bottom - word.top).coerceAtLeast(0.001f)
+      val row = rows.lastOrNull { existing ->
+        val overlap = (minOf(existing.bottom, word.bottom) - maxOf(existing.top, word.top)).coerceAtLeast(0f)
+        overlap / minOf((existing.bottom - existing.top).coerceAtLeast(0.001f), height) >= 0.35f
+      }
+      if (row == null) rows += MutableRow(mutableListOf(word), word.top, word.bottom)
+      else {
+        row.words += word
+        row.top = minOf(row.top, word.top)
+        row.bottom = maxOf(row.bottom, word.bottom)
+      }
+    }
+  }
+  return rows.sortedBy { it.top }.map { row ->
+    val words = row.words.sortedBy { it.left }
+    val typicalHeight = words.map { (it.bottom - it.top).coerceAtLeast(0.001f) }.sorted()
+      .let { it[it.size / 2] }
+    val cellGap = typicalHeight * 0.75f
+    val cells = mutableListOf<MutableList<OcrWord>>()
+    for (word in words) {
+      val current = cells.lastOrNull()
+      val currentKind = current?.let { classifyOcrCandidate(it.joinToString(" ") { item -> item.text }) } ?: OcrCellKind.OTHER
+      val wordKind = classifyOcrCandidate(word.text)
+      val timeOrDateBoundary = currentKind in setOf(OcrCellKind.TIME, OcrCellKind.DATE) ||
+        wordKind in setOf(OcrCellKind.TIME, OcrCellKind.DATE)
+      if (current == null || word.left - current.last().right > cellGap || timeOrDateBoundary) cells += mutableListOf(word)
+      else current += word
+    }
+    OcrTableRow(
+      cells.map { cell -> OcrCell(cell, cell.minOf { it.left }, cell.maxOf { it.right }) },
+      row.top,
+      row.bottom,
+    )
+  }
+}
+
+/** Reading order for search and copy: rows top-down, cells and words left-right. */
+internal fun orderOcrLines(lines: List<OcrLine>): List<OcrWord> =
+  groupOcrTableRows(lines).flatMap { row -> row.cells.flatMap { it.words } }
+
+/** Re-read only likely numeric/date/time cells; bounded crops keep older phones within a predictable memory budget. */
+private fun recognizeCellAlternative(source: Bitmap, cell: OcrCell, recognizer: com.google.mlkit.vision.text.TextRecognizer): OcrWord? {
+  val originalWords = cell.words
+  if (originalWords.isEmpty()) return null
+  val original = originalWords.joinToString(" ") { it.text }
+  val originalKind = classifyOcrCell(original)
+  if (classifyOcrCandidate(original) == OcrCellKind.OTHER) return null
+  val left = (originalWords.minOf { it.left } * source.width).toInt().coerceIn(0, source.width - 1)
+  val top = (originalWords.minOf { it.top } * source.height).toInt().coerceIn(0, source.height - 1)
+  val right = (originalWords.maxOf { it.right } * source.width).toInt().coerceIn(left + 1, source.width)
+  val bottom = (originalWords.maxOf { it.bottom } * source.height).toInt().coerceIn(top + 1, source.height)
+  val padX = ((right - left) * 0.12f).toInt()
+  val padY = ((bottom - top) * 0.35f).toInt()
+  val cropLeft = (left - padX).coerceAtLeast(0)
+  val cropTop = (top - padY).coerceAtLeast(0)
+  val cropRight = (right + padX).coerceAtMost(source.width)
+  val cropBottom = (bottom + padY).coerceAtMost(source.height)
+  val crop = Bitmap.createBitmap(source, cropLeft, cropTop, cropRight - cropLeft, cropBottom - cropTop)
+  var scaled: Bitmap? = null
+  try {
+    val scale = minOf(3f, 900f / crop.height.coerceAtLeast(1), 1600f / crop.width.coerceAtLeast(1)).coerceAtLeast(1f)
+    scaled = if (scale > 1f) Bitmap.createScaledBitmap(crop, (crop.width * scale).toInt(), (crop.height * scale).toInt(), true) else crop
+    val result = Tasks.await(recognizer.process(InputImage.fromBitmap(scaled, 0)), 30, TimeUnit.SECONDS)
+    val elements = result.textBlocks.flatMap { it.lines }.flatMap { it.elements }
+    val alternative = elements.sortedWith(compareBy<com.google.mlkit.vision.text.Text.Element> { it.boundingBox?.top ?: 0 }.thenBy { it.boundingBox?.left ?: 0 })
+      .joinToString(" ") { ocrText(it.text) }.trim()
+    val confidenceValues = elements.map { it.confidence }.filter { it > 0f }
+    val availableConfidence = confidenceValues.isNotEmpty()
+    val confidence = confidenceValues.average().takeIf { !it.isNaN() }?.toFloat() ?: 0f
+    val baseline = originalWords.map { it.confidence }.average().toFloat()
+    // Latin ML Kit may omit confidence. In that case, only replace malformed numeric-looking text with a
+    // strictly valid second read; never overwrite an already valid number/date/time without confidence evidence.
+    val needsRepair = originalKind == OcrCellKind.OTHER
+    val qualityOk = if (availableConfidence) {
+      if (needsRepair) confidence >= 0.40f else confidence >= maxOf(0.75f, baseline + 0.08f)
+    } else needsRepair
+    val plausible = isPlausibleOcrAlternative(original, alternative)
+    val acceptedText = normalizeOcrAlternative(alternative, classifyOcrCandidate(original))
+    if (alternative.isBlank() || !qualityOk || !plausible || acceptedText.isBlank()) return null
+    return OcrWord(
+      acceptedText,
+      originalWords.minOf { it.left },
+      originalWords.minOf { it.top },
+      originalWords.maxOf { it.right },
+      originalWords.maxOf { it.bottom },
+      confidence,
+    )
+  } finally {
+    if (scaled != null && scaled !== crop && !scaled.isRecycled) scaled.recycle()
+    if (!crop.isRecycled) crop.recycle()
+  }
+}
 
 // Maps the page as displayed (origin bottom-left, /Rotate applied) onto the page as stored.
 private fun displayMatrix(box: PDRectangle, rot: Int): Matrix {
@@ -130,7 +325,7 @@ fun unlockPdf(path: String, password: String): String? {
   val file = File(pathOf(path))
   if (!mentionsEncrypt(file)) return path
   return try {
-    PDDocument.load(file, password).use { doc ->
+    loadPdfDocument(file, password).use { doc ->
       if (!doc.isEncrypted) return path
       doc.isAllSecurityToBeRemoved = true
       val out = File(cache("unlocked"), "${System.currentTimeMillis()}.pdf")
@@ -154,6 +349,44 @@ fun renderPage(path: String, index: Int, maxWidth: Int): Thumb {
   val b = BitmapFactory.Options().apply { inJustDecodeBounds = true }
   BitmapFactory.decodeFile(out.path, b)
   return Thumb(out.path, b.outWidth, b.outHeight)
+}
+
+/** One page thumbnail, rendered on demand and stored in the same bounded per-document cache as renderThumbs(). */
+fun renderThumbAt(path: String, index: Int, maxWidth: Int): Thumb {
+  val file = File(pathOf(path))
+  val root = cache("pdf-thumbnails")
+  val dir = File(root, md5("${file.path}-${file.lastModified()}-${file.length()}-$maxWidth-0"))
+  val image = File(dir, "$index.jpg")
+  val dimensions = File(dir, "$index.dim")
+  val cached = if (image.exists() && dimensions.exists()) runCatching {
+    val dims = dimensions.readText().split("x")
+    if (dims.size == 2) Thumb(image.path, dims[0].toInt(), dims[1].toInt()) else null
+  }.getOrNull() else null
+  if (cached != null) {
+    dir.setLastModified(System.currentTimeMillis())
+    return cached
+  }
+  image.delete()
+  dimensions.delete()
+  try { // keep the cache to a handful of documents
+    val dirs = root.listFiles()?.filter { it.isDirectory } ?: emptyList()
+    if (dirs.size > 8) dirs.sortedBy { it.lastModified() }.take(dirs.size - 6).forEach { it.deleteRecursively() }
+  } catch (_: Exception) {}
+  dir.mkdirs()
+  return renderer(path).use { r ->
+    r.openPage(index).use { page ->
+      val height = (page.height * maxWidth.toFloat() / page.width).toInt().coerceAtLeast(1)
+      val part = File(dir, "$index.jpg.part")
+      BufferedOutputStream(FileOutputStream(part)).use { page.writeJpeg(maxWidth, 75, it) }
+      if (!part.renameTo(image)) {
+        part.delete()
+        throw IOException("Could not save the PDF page thumbnail")
+      }
+      dimensions.writeText("${maxWidth}x$height")
+      dir.setLastModified(System.currentTimeMillis())
+      Thumb(image.path, maxWidth, height)
+    }
+  }
 }
 
 /** The first `maxPages` pages (0 = all) as JPEGs `maxWidth` pixels wide, cached per file. */
@@ -197,7 +430,7 @@ fun pageSizes(path: String): List<Pair<Int, Int>> = renderer(path).use { r ->
 }
 
 /** Each page's /Rotate in degrees, which pageSizes has already applied. */
-fun pageRotations(path: String): List<Int> = PDDocument.load(File(pathOf(path))).use { doc -> doc.pages.map { ((it.rotation % 360) + 360) % 360 } }
+fun pageRotations(path: String): List<Int> = loadPdfDocument(File(pathOf(path))).use { doc -> doc.pages.map { ((it.rotation % 360) + 360) % 360 } }
 
 /**
  * Redaction that removes, not covers. Every page with boxes is rendered at 216 dpi with the boxes painted black, and
@@ -208,7 +441,7 @@ fun pageRotations(path: String): List<Int> = PDDocument.load(File(pathOf(path)))
 fun redactPdf(bytes: ByteArray, boxes: Map<String, List<Box>>): ByteArray {
   val tmp = File(appContext.cacheDir, "redact-${System.currentTimeMillis()}.pdf").apply { writeBytes(bytes) } // PdfRenderer needs a file
   try {
-    PDDocument.load(tmp).use { doc ->
+    loadPdfDocument(tmp).use { doc ->
       val redacted = mutableSetOf<Int>()
       renderer(tmp.path).use { r ->
         for ((key, list) in boxes) {
@@ -218,18 +451,21 @@ fun redactPdf(bytes: ByteArray, boxes: Map<String, List<Box>>): ByteArray {
             val bw = minOf(p.width * 3, 3000)
             val bh = (p.height * bw.toFloat() / p.width).toInt().coerceAtLeast(1)
             val bitmap = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
-            bitmap.eraseColor(Color.WHITE)
-            p.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-            val canvas = Canvas(bitmap)
-            val black = Paint().apply { color = Color.BLACK; style = Paint.Style.FILL }
-            for (b in list) {
-              val x = b[0] * bw
-              val y = b[1] * bh
-              canvas.drawRect(x, y, x + b[2] * bw, y + b[3] * bh, black)
+            val img = try {
+              bitmap.eraseColor(Color.WHITE)
+              p.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+              val canvas = Canvas(bitmap)
+              val black = Paint().apply { color = Color.BLACK; style = Paint.Style.FILL }
+              for (b in list) {
+                val x = b[0] * bw
+                val y = b[1] * bh
+                canvas.drawRect(x, y, x + b[2] * bw, y + b[3] * bh, black)
+              }
+              bitmap.setHasAlpha(false) // no soft mask in the PDF
+              JPEGFactory.createFromImage(doc, bitmap, 0.9f)
+            } finally {
+              if (!bitmap.isRecycled) bitmap.recycle()
             }
-            bitmap.setHasAlpha(false) // no soft mask in the PDF
-            val img = JPEGFactory.createFromImage(doc, bitmap, 0.9f)
-            bitmap.recycle()
             Triple(p.width.toFloat(), p.height.toFloat(), img)
           }
           val page = doc.getPage(i)
@@ -268,7 +504,7 @@ fun redactPdf(bytes: ByteArray, boxes: Map<String, List<Box>>): ByteArray {
 
 /** AES-256; the password both opens the PDF and unlocks every permission. Null when it's already encrypted. */
 fun setPdfPassword(bytes: ByteArray, password: String): ByteArray? {
-  val doc = try { PDDocument.load(bytes) } catch (_: InvalidPasswordException) { return null }
+  val doc = try { loadPdfDocument(bytes) } catch (_: InvalidPasswordException) { return null }
   doc.use {
     if (it.isEncrypted) return null
     it.protect(StandardProtectionPolicy(password, password, AccessPermission()).apply { encryptionKeyLength = 256 })
@@ -304,7 +540,7 @@ fun pdfToJpeg(path: String): File = renderer(path).use { r ->
  */
 fun pdfToDocx(path: String): File {
   val out = File(appContext.cacheDir, "export-${System.currentTimeMillis()}.docx")
-  PDDocument.load(File(pathOf(path))).use { doc ->
+  loadPdfDocument(File(pathOf(path))).use { doc ->
     renderer(path).use { r ->
       ZipOutputStream(BufferedOutputStream(FileOutputStream(out))).use { zip ->
         val put = { name: String, body: String ->
@@ -386,6 +622,8 @@ private fun hasScanImage(res: PDResources?, depth: Int = 0): Boolean = res != nu
   }
 }
 
+
+
 /**
  * Makes a scanned PDF searchable: every page that has no real text is rendered, read by ML Kit, and given an invisible
  * text layer over the words, so find, select and copy work while the page looks the same. Fails with a message saying
@@ -395,7 +633,7 @@ fun ocrPdf(bytes: ByteArray): ByteArray {
   val tmp = File(appContext.cacheDir, "ocr-${System.currentTimeMillis()}.pdf").apply { writeBytes(bytes) }
   val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
   try {
-    PDDocument.load(tmp).use { doc ->
+    loadPdfDocument(tmp).use { doc ->
       val stripper = PDFTextStripper()
       var added = 0
       var searchable = 0
@@ -410,28 +648,57 @@ fun ocrPdf(bytes: ByteArray): ByteArray {
           val chars = realChars(stripper.getText(doc))
           if (chars >= (if (hasScanImage(doc.getPage(i).resources)) 300 else 50)) { searchable++; continue }
           // Boxes come back as fractions of the page, so the render resolution never reaches the text layer.
-          val lines = r.openPage(i).use { p ->
+          val words = r.openPage(i).use { p ->
             val bw = minOf(p.width * 3, 3000) // ~216 dpi: enough for ML Kit to read small print
             val bh = (p.height * bw.toFloat() / p.width).toInt().coerceAtLeast(1)
             val bitmap = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
-            bitmap.eraseColor(Color.WHITE)
-            p.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
             try {
-              Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)), 120, TimeUnit.SECONDS)
-                .textBlocks.flatMap { block -> block.lines }
+              bitmap.eraseColor(Color.WHITE)
+              p.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+              val lines = Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)), 120, TimeUnit.SECONDS)
+                .textBlocks.flatMap { it.lines }
                 .mapNotNull { line ->
-                  val box = line.boundingBox ?: return@mapNotNull null
-                  val text = ocrText(line.text)
-                  // getStringWidth rejects anything Helvetica can't write, so a bad line is dropped here.
-                  val width = try { PDType1Font.HELVETICA.getStringWidth(text) } catch (_: Exception) { 0f }
-                  if (text.isEmpty() || width <= 0f || box.width() <= 0 || box.height() <= 0) null
-                  else Triple(text, RectF(box.left / bw.toFloat(), box.top / bh.toFloat(), box.right / bw.toFloat(), box.bottom / bh.toFloat()), width)
+                  val lineBox = line.boundingBox ?: return@mapNotNull null
+                  val words = line.elements.flatMap { element ->
+                    val box = element.boundingBox ?: return@flatMap emptyList()
+                    val text = ocrText(element.text)
+                    val width = try { PDType1Font.HELVETICA.getStringWidth(text) } catch (_: Exception) { 0f }
+                    if (text.isEmpty() || width <= 0f || box.width() <= 0 || box.height() <= 0) emptyList()
+                    else splitOcrNumericTimeWord(
+                      OcrWord(
+                        text, box.left / bw.toFloat(), box.top / bh.toFloat(),
+                        box.right / bw.toFloat(), box.bottom / bh.toFloat(),
+                        element.confidence ?: 0f,
+                      ),
+                    )
+                  }
+                  if (words.isEmpty()) null else OcrLine(lineBox.top / bh.toFloat(), lineBox.left / bw.toFloat(), words)
                 }
+              val rows = groupOcrTableRows(lines)
+              var attempts = 0
+              var cropPixels = 0L
+              rows.flatMap { row ->
+                row.cells.flatMap { cell ->
+                  val cellWidth = ((cell.right - cell.left) * bw).toInt().coerceAtLeast(1)
+                  val cellHeight = (cell.words.maxOf { it.bottom } - cell.words.minOf { it.top })
+                    .let { (it * bh).toInt().coerceAtLeast(1) }
+                  val cost = cellWidth.toLong() * cellHeight
+                  val cellText = cell.words.joinToString(" ") { it.text }
+                  val needsRepair = classifyOcrCell(cellText) == OcrCellKind.OTHER &&
+                    classifyOcrCandidate(cellText) != OcrCellKind.OTHER
+                  val alternative = if (attempts < 64 && cropPixels + cost <= 6_000_000L && needsRepair) {
+                    attempts++
+                    cropPixels += cost
+                    runCatching { recognizeCellAlternative(bitmap, cell, recognizer) }.getOrNull()
+                  } else null
+                  if (alternative != null) listOf(alternative) else cell.words
+                }
+              }
             } finally {
-              bitmap.recycle()
+              if (!bitmap.isRecycled) bitmap.recycle()
             }
           }
-          if (lines.isEmpty()) continue
+          if (words.isEmpty()) continue
           val page = doc.getPage(i)
           val rot = ((page.rotation % 360) + 360) % 360
           val box = page.cropBox
@@ -439,18 +706,20 @@ fun ocrPdf(bytes: ByteArray): ByteArray {
           val ph = if (rot % 180 == 0) box.height else box.width
           PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true).use { cs ->
             cs.transform(displayMatrix(box, rot))
-            cs.beginText()
-            cs.setRenderingMode(RenderingMode.NEITHER) // there for search and selection only, never drawn
-            for ((text, rect, width) in lines) {
-              val size = ((rect.bottom - rect.top) * ph).coerceAtLeast(1f)
+            for (word in words) {
+              val text = word.text
+              val width = PDType1Font.HELVETICA.getStringWidth(text)
+              val size = ((word.bottom - word.top) * ph).coerceAtLeast(1f)
+              cs.beginText()
+              cs.setRenderingMode(RenderingMode.NEITHER) // there for search and selection only, never drawn
               cs.setFont(PDType1Font.HELVETICA, size)
-              // Stretch the line to the width of the words underneath, so a selection lands on them.
-              cs.setHorizontalScaling((rect.right - rect.left) * pw / (width / 1000f * size) * 100f)
-              cs.setTextMatrix(Matrix.getTranslateInstance(rect.left * pw, ph - rect.bottom * ph))
+              // Position each recognized word independently: table columns remain separate and selectable.
+              cs.setHorizontalScaling((word.right - word.left) * pw / (width / 1000f * size) * 100f)
+              cs.setTextMatrix(Matrix.getTranslateInstance(word.left * pw, ph - word.bottom * ph))
               cs.showText(text)
+              cs.endText()
               added++
             }
-            cs.endText()
           }
         }
       }

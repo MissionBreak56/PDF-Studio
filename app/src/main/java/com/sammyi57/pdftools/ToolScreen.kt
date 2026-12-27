@@ -227,7 +227,7 @@ fun ToolScreen(id: String, resume: Boolean) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).glow(c.hero, 0.95f, 1.15f).padding(18.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         val quiet = c.quiet
-        CompositionLocalProvider(LocalPalette provides LightPalette) { ArtTile(tool.id, 64.dp, Modifier.sharedArt(tool.id), bg = quiet) }
+        CompositionLocalProvider(LocalPalette provides LightPalette) { ArtTile(tool.id, 64.dp, bg = quiet) }
         Spacer(Modifier.size(14.dp))
         T(tool.title, Type.title.copy(fontSize = 23.sp, lineHeight = 30.sp), Color.White, Modifier.weight(1f))
         val pinned = tool.id in Pins.ids
@@ -240,7 +240,7 @@ fun ToolScreen(id: String, resume: Boolean) {
     if (files.isEmpty()) {
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         PickerCard(stringResource(R.string.screen_device_storage), stringResource(R.string.screen_device_storage_sub), I.fileDocumentOutline, c.quiet, c.onQuiet, Modifier.weight(1f), pickDevice)
-        PickerCard(stringResource(R.string.screen_app_files), stringResource(if (Backup.state.enabled) R.string.screen_app_files_sub_drive else R.string.screen_app_files_sub), I.folderOutline, c.accentSoft, c.accent, Modifier.weight(1f)) { appFiles = true }
+        PickerCard(stringResource(R.string.screen_app_files), stringResource(R.string.screen_app_files_sub), I.folderOutline, c.accentSoft, c.accent, Modifier.weight(1f)) { appFiles = true }
       }
     } else {
       Group(Modifier.animateContentSize()) {

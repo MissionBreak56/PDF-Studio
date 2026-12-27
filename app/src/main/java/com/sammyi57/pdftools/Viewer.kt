@@ -28,7 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ModalBottomSheet
@@ -72,7 +72,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.io.File
 
-// The in-app PDF viewer, built on Jetpack PDF (the engine behind the Drive viewer): smooth scrolling and pinch zoom,
+// The in-app PDF viewer, built on Jetpack PDF (the Android PDF rendering engine): smooth scrolling and pinch zoom,
 // text you can select and copy, search with highlights, links, a fast-scroll page indicator, page thumbnails and
 // jump-to-page. The file is parsed in a sandboxed process, so a broken PDF can't take the app down with it.
 
@@ -87,6 +87,8 @@ object Viewer {
   /** Set by the navigator while the app is up: opens a PDF in the viewer. */
   var open: ((path: String, name: String) -> Unit)? = null
 }
+
+private val thumbnailDispatcher = Dispatchers.IO.limitedParallelism(2)
 
 private const val MATCH = 0x55FFC94D // every search hit: a soft marker yellow
 private const val CURRENT = 0x5CFF7A4F // the hit you're on: a light Tangerine (the view darkens it over text)
@@ -206,7 +208,7 @@ fun PdfViewerScreen(path: String, name: String) {
   }
 
   Column(Modifier.fillMaxSize().background(c.bg)) {
-    AnimatedContent(if (marking) 2 else if (searching) 1 else 0, Modifier.statusBarsPadding(), label = "viewerBar", transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) }) { bar ->
+    AnimatedContent(if (marking) 2 else if (searching) 1 else 0, Modifier.statusBarsPadding(), label = "viewerBar", transitionSpec = { fadeIn(tween(100)) togetherWith fadeOut(tween(120)) }) { bar ->
       Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (bar == 2) {
           IconBtn(I.close, label = stringResource(R.string.screen_close_markup)) { if (marks.isEmpty()) stopMarking() else leaving = true }
@@ -318,7 +320,7 @@ fun PdfViewerScreen(path: String, name: String) {
 }
 
 /**
- * Drag handles at both ends of a text selection, like Drive's. The viewer tracks and drags them itself, but in this
+ * Drag handles at both ends of a text selection, like common PDF viewers. The viewer tracks and drags them itself, but in this
  * version doesn't draw them, so they're drawn here over it, from its own page-to-screen mapping. Drawing only: touches
  * fall through to the viewer, which moves the selection.
  */
@@ -347,14 +349,16 @@ private fun SelectionHandles(state: PdfViewerState, color: androidx.compose.ui.g
 /** Every page small, three across, the current one ringed; tap one to go there. */
 @Composable
 private fun Thumbnails(path: String, pages: Int, current: Int, onPick: (Int) -> Unit) {
-  var shots by remember { mutableStateOf<List<Thumb>?>(null) }
-  LaunchedEffect(path) { shots = withContext(Dispatchers.IO) { runCatching { renderThumbs(path, 240) }.getOrNull() } } // locked files: numbers only
   LazyVerticalGrid(
     GridCells.Fixed(3), Modifier.fillMaxWidth().height(520.dp).navigationBarsPadding(),
     contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
-    itemsIndexed((0 until pages).toList()) { _, i ->
-      val t = shots?.getOrNull(i)
+    items(count = pages, key = { it }) { i ->
+      var thumb by remember(path, i) { mutableStateOf<Thumb?>(null) }
+      LaunchedEffect(path, i) {
+        thumb = withContext(thumbnailDispatcher) { runCatching { renderThumbAt(path, i, 240) }.getOrNull() }
+      }
+      val t = thumb
       val img = rememberBitmap(t?.path, 300)
       Column(Modifier.tap(scaleTo = 0.94f, label = stringResource(R.string.screen_page_n, i + 1)) { onPick(i) }, horizontalAlignment = Alignment.CenterHorizontally) {
         val shape = RoundedCornerShape(6.dp)

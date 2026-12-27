@@ -4,7 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.media.ExifInterface
+import androidx.exifinterface.media.ExifInterface
 import android.net.Uri
 import org.opencv.android.OpenCVLoader
 import org.opencv.android.Utils
@@ -57,9 +57,14 @@ object DocVision {
     val scale = 720.0 / max(bmp.width, bmp.height)
     val small = if (scale < 1) Bitmap.createScaledBitmap(bmp, (bmp.width * scale).roundToInt(), (bmp.height * scale).roundToInt(), true) else bmp
     val rgba = Mat()
-    Utils.bitmapToMat(small, rgba)
-    Imgproc.cvtColor(rgba, rgba, Imgproc.COLOR_RGBA2RGB)
-    return PageDetector.detect(rgba).also { rgba.release(); if (small !== bmp) small.recycle() }
+    try {
+      Utils.bitmapToMat(small, rgba)
+      Imgproc.cvtColor(rgba, rgba, Imgproc.COLOR_RGBA2RGB)
+      return runCatching { PageDetector.detect(rgba) }.getOrNull()
+    } finally {
+      rgba.release()
+      if (small !== bmp) small.recycle()
+    }
   }
 
   // What to keep of a rendered PDF page, as [x, y, w, h] fractions (y from the top). First the ink: everything clearly
@@ -145,9 +150,14 @@ object DocVision {
 
   private fun save(rgb: Mat, file: File) {
     val bgr = Mat()
-    Imgproc.cvtColor(rgb, bgr, Imgproc.COLOR_RGB2BGR)
-    Imgcodecs.imwrite(file.absolutePath, bgr, MatOfInt(Imgcodecs.IMWRITE_JPEG_QUALITY, 90))
-    bgr.release()
+    val params = MatOfInt(Imgcodecs.IMWRITE_JPEG_QUALITY, 90)
+    try {
+      Imgproc.cvtColor(rgb, bgr, Imgproc.COLOR_RGB2BGR)
+      Imgcodecs.imwrite(file.absolutePath, bgr, params)
+    } finally {
+      bgr.release()
+      params.release()
+    }
   }
 
   // ── Processing ─────────────────────────────────────────────────────────────
@@ -155,35 +165,39 @@ object DocVision {
   fun process(context: Context, uri: String, o: ProcessOptions): Processed {
     val bmp = load(context, uri, o.maxSize)
     val rgba = Mat()
-    Utils.bitmapToMat(bmp, rgba)
-    bmp.recycle()
     var img = Mat()
-    Imgproc.cvtColor(rgba, img, Imgproc.COLOR_RGBA2RGB)
-    rgba.release()
+    try {
+      Utils.bitmapToMat(bmp, rgba)
+      Imgproc.cvtColor(rgba, img, Imgproc.COLOR_RGBA2RGB)
 
-    o.corners?.takeIf { it.size == 8 }?.let { c -> img = warp(img, DoubleArray(8) { c[it].toDouble() }) }
-    when (((o.rotation % 360) + 360) % 360) {
-      90 -> Core.rotate(img, img, Core.ROTATE_90_CLOCKWISE)
-      180 -> Core.rotate(img, img, Core.ROTATE_180)
-      270 -> Core.rotate(img, img, Core.ROTATE_90_COUNTERCLOCKWISE)
-    }
-    filter(img, o.filter)
-    if (o.brightness != 0f || o.contrast != 0f) {
-      val alpha = 1 + o.contrast * 0.8 // contrast -1..1 -> 0.2x..1.8x around mid-gray
-      img.convertTo(img, -1, alpha, 128 * (1 - alpha) + o.brightness * 90)
-    }
-    val bg = Core.mean(img) // paper color for cleanup's "Auto" fill, taken before strokes
-    for (s in o.strokes) draw(img, s)
+      o.corners?.takeIf { it.size == 8 }?.let { c ->
+        img = warp(img, DoubleArray(8) { c[it].toDouble() })
+      }
+      when (((o.rotation % 360) + 360) % 360) {
+        90 -> Core.rotate(img, img, Core.ROTATE_90_CLOCKWISE)
+        180 -> Core.rotate(img, img, Core.ROTATE_180)
+        270 -> Core.rotate(img, img, Core.ROTATE_90_COUNTERCLOCKWISE)
+      }
+      filter(img, o.filter)
+      if (o.brightness != 0f || o.contrast != 0f) {
+        val alpha = 1 + o.contrast * 0.8 // contrast -1..1 -> 0.2x..1.8x around mid-gray
+        img.convertTo(img, -1, alpha, 128 * (1 - alpha) + o.brightness * 90)
+      }
+      val bg = Core.mean(img) // paper color for cleanup's "Auto" fill, taken before strokes
+      for (s in o.strokes) draw(img, s)
 
-    val file = o.dest?.let { File(pathOf(it)) } ?: newFile(File(context.cacheDir, "doc-scans"))
-    file.parentFile?.mkdirs()
-    save(img, file)
-    val result = Processed(
-      file.path, img.cols(), img.rows(),
-      "#%02x%02x%02x".format(bg.`val`[0].roundToInt().coerceIn(0, 255), bg.`val`[1].roundToInt().coerceIn(0, 255), bg.`val`[2].roundToInt().coerceIn(0, 255)),
-    )
-    img.release()
-    return result
+      val file = o.dest?.let { File(pathOf(it)) } ?: newFile(File(context.cacheDir, "doc-scans"))
+      file.parentFile?.mkdirs()
+      save(img, file)
+      return Processed(
+        file.path, img.cols(), img.rows(),
+        "#%02x%02x%02x".format(bg.`val`[0].roundToInt().coerceIn(0, 255), bg.`val`[1].roundToInt().coerceIn(0, 255), bg.`val`[2].roundToInt().coerceIn(0, 255)),
+      )
+    } finally {
+      bmp.recycle()
+      rgba.release()
+      img.release()
+    }
   }
 
   private fun warp(src: Mat, c: DoubleArray): Mat {
@@ -194,34 +208,82 @@ object DocVision {
     val dist = { a: Point, b: Point -> hypot(a.x - b.x, a.y - b.y) }
     val outW = max(dist(p[0], p[1]), dist(p[3], p[2])).coerceAtLeast(16.0)
     val outH = max(dist(p[0], p[3]), dist(p[1], p[2])).coerceAtLeast(16.0)
-    val m = Imgproc.getPerspectiveTransform(
-      MatOfPoint2f(*p),
-      MatOfPoint2f(Point(0.0, 0.0), Point(outW, 0.0), Point(outW, outH), Point(0.0, outH)),
-    )
+    val sourcePoints = MatOfPoint2f(*p)
+    val targetPoints = MatOfPoint2f(Point(0.0, 0.0), Point(outW, 0.0), Point(outW, outH), Point(0.0, outH))
+    var transform: Mat? = null
     val out = Mat()
-    Imgproc.warpPerspective(src, out, m, Size(outW, outH), Imgproc.INTER_LINEAR, Core.BORDER_REPLICATE)
-    src.release()
-    m.release()
-    return out
+    try {
+      transform = Imgproc.getPerspectiveTransform(sourcePoints, targetPoints)
+      Imgproc.warpPerspective(src, out, transform!!, Size(outW, outH), Imgproc.INTER_LINEAR, Core.BORDER_REPLICATE)
+      return out
+    } catch (e: Exception) {
+      out.release()
+      throw e
+    } finally {
+      sourcePoints.release()
+      targetPoints.release()
+      transform?.release()
+      src.release()
+    }
   }
 
-  // Divides each channel by a blurred estimate of the paper, so shadows and uneven light go flat white.
-  private fun flatten(img: Mat) {
+  // Corrects only part of the slow illumination gradient. Full division by the background
+  // turns every paper tone white and destroys faint text, ruled lines and colored details.
+  internal fun flatten(img: Mat) {
+    val lab = Mat()
     val channels = ArrayList<Mat>()
-    Core.split(img, channels)
+    val background = Mat()
     val kernel = Imgproc.getStructuringElement(Imgproc.MORPH_ELLIPSE, Size(5.0, 5.0))
-    for (ch in channels) {
-      val bg = Mat()
-      Imgproc.resize(ch, bg, Size(), 0.125, 0.125, Imgproc.INTER_AREA)
-      Imgproc.dilate(bg, bg, kernel) // erase text strokes from the estimate
-      Imgproc.medianBlur(bg, bg, 9)
-      Imgproc.resize(bg, bg, ch.size(), 0.0, 0.0, Imgproc.INTER_LINEAR)
-      Core.divide(ch, bg, ch, 255.0)
-      bg.release()
+    try {
+      Imgproc.cvtColor(img, lab, Imgproc.COLOR_RGB2Lab)
+      Core.split(lab, channels)
+      val luminance = channels[0]
+      Imgproc.resize(luminance, background, Size(), 0.125, 0.125, Imgproc.INTER_AREA)
+      Imgproc.dilate(background, background, kernel)
+      Imgproc.medianBlur(background, background, 9)
+      Imgproc.resize(background, background, luminance.size(), 0.0, 0.0, Imgproc.INTER_LINEAR)
+
+      // A 28% correction reduces broad shadows without normalizing the page to pure white.
+      val paperLevel = Core.mean(background).`val`[0]
+      Core.addWeighted(luminance, 1.0, background, -0.28, paperLevel * 0.28, luminance)
+      Core.merge(channels, lab)
+      Imgproc.cvtColor(lab, img, Imgproc.COLOR_Lab2RGB)
+    } finally {
+      lab.release()
+      channels.forEach { it.release() }
+      background.release()
+      kernel.release()
     }
-    Core.merge(channels, img)
-    channels.forEach { it.release() }
-    kernel.release()
+  }
+
+  // Applies a small, edge-only unsharp mask to the luminance channel.
+  // Working in Lab avoids boosting color noise; the threshold leaves flat paper and sensor noise alone.
+  private fun sharpenText(img: Mat) {
+    val lab = Mat()
+    val channels = ArrayList<Mat>()
+    val blurred = Mat()
+    val sharpened = Mat()
+    val difference = Mat()
+    val mask = Mat()
+    try {
+      Imgproc.cvtColor(img, lab, Imgproc.COLOR_RGB2Lab)
+      Core.split(lab, channels)
+      val luminance = channels[0]
+      Imgproc.GaussianBlur(luminance, blurred, Size(0.0, 0.0), 1.0)
+      Core.addWeighted(luminance, 1.28, blurred, -0.28, 0.0, sharpened)
+      Core.absdiff(luminance, blurred, difference)
+      Imgproc.threshold(difference, mask, 2.5, 255.0, Imgproc.THRESH_BINARY)
+      sharpened.copyTo(luminance, mask)
+      Core.merge(channels, lab)
+      Imgproc.cvtColor(lab, img, Imgproc.COLOR_Lab2RGB)
+    } finally {
+      lab.release()
+      channels.forEach { it.release() }
+      blurred.release()
+      sharpened.release()
+      difference.release()
+      mask.release()
+    }
   }
 
   private fun saturate(img: Mat, factor: Double) {
@@ -242,7 +304,7 @@ object DocVision {
   // Adobe Scan's filters: Original color, Auto-color, Light text, Grayscale, Whiteboard.
   private fun filter(img: Mat, name: String) {
     when (name) {
-      "auto" -> { flatten(img); img.convertTo(img, -1, 1.12, -14.0); saturate(img, 1.2) }
+      "auto" -> { flatten(img); img.convertTo(img, -1, 1.04, -4.0); saturate(img, 1.05); sharpenText(img) }
       "light" -> { flatten(img); toGray(img); Core.LUT(img, lightTextCurve, img) }
       "gray" -> { toGray(img); Core.normalize(img, img, 0.0, 255.0, Core.NORM_MINMAX) }
       "whiteboard" -> { flatten(img); img.convertTo(img, -1, 1.35, -60.0); saturate(img, 1.6) }

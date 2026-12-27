@@ -16,7 +16,6 @@ its own licence. Thank you to everyone who makes and maintains them.
 | [ZXing](https://github.com/zxing/zxing) | QR code reading | Apache-2.0 |
 | [Haze](https://github.com/chrisbanes/haze) | The frosted tab bar | Apache-2.0 |
 | [ML Kit Text Recognition](https://developers.google.com/ml-kit/vision/text-recognition/v2) | On-device OCR | [Google ML Kit terms](https://developers.google.com/ml-kit/terms) |
-| [Google Play services (Auth)](https://developers.google.com/android/guides/overview) | Google sign-in for Drive sync | [Google APIs terms](https://developers.google.com/terms) |
 
 ## Model
 

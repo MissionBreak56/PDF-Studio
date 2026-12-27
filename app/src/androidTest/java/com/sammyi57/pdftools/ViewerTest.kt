@@ -1,6 +1,8 @@
 package com.sammyi57.pdftools
 
 import android.net.Uri
+import android.os.Build
+import android.os.ext.SdkExtensions
 import androidx.pdf.PdfPasswordException
 import androidx.pdf.SandboxedPdfLoader
 import androidx.pdf.content.PdfPageTextContent
@@ -15,6 +17,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,9 +47,26 @@ class ViewerTest {
     return File(appContext.cacheDir, name).apply { writeBytes(if (password != null) setPdfPassword(bytes, password)!! else bytes) }
   }
 
-  @Test fun supportedOnThisPhone() = assertTrue("Jetpack PDF needs Android 12 with PDF extension 13+", Viewer.supported)
+  @Test fun supportedMatchesTheAvailableSystemExtension() {
+    val expected = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 13
+    assertEquals(expected, Viewer.supported)
+  }
+
+  @Test fun rendersOnlyTheRequestedThumbnailAndReusesItsCache() {
+    val f = pdf("viewer-thumbnail-test.pdf", "First page", "Second page", "Third page")
+    val first = renderThumbAt(f.path, 1, 240)
+    assertEquals(240, first.width)
+    assertTrue(first.height > 0)
+    assertTrue(File(first.path).isFile)
+
+    val cached = renderThumbAt(f.path, 1, 240)
+    assertEquals(first.path, cached.path)
+    assertEquals(first.width, cached.width)
+    assertEquals(first.height, cached.height)
+  }
 
   @Test fun opensSearchesAndSelects() = runBlocking {
+    assumeTrue("Jetpack PDF needs Android 12 with PDF extension 13+", Viewer.supported)
     val f = pdf("viewer-test.pdf", "Invoice No. 1 for March", "Notes only", "Invoice No. 2 for April")
     SandboxedPdfLoader(appContext).openDocument(Uri.fromFile(f), null).use { doc ->
       assertEquals(3, doc.pageCount)
@@ -62,6 +82,7 @@ class ViewerTest {
   }
 
   @Test fun passwordProtectedNeedsItsPassword() = runBlocking {
+    assumeTrue("Jetpack PDF needs Android 12 with PDF extension 13+", Viewer.supported)
     val f = pdf("viewer-locked.pdf", "Secret page", password = "open-sesame")
     val loader = SandboxedPdfLoader(appContext)
     assertThrows(PdfPasswordException::class.java) { runBlocking { loader.openDocument(Uri.fromFile(f), null).close() } }

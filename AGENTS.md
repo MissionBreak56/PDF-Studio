@@ -21,7 +21,7 @@ Verify with these, not a browser. Release builds are minified (R8); check behavi
 - `ToolScreen.kt`, `PageEditors.kt` – tool screens and their editors.
 - `Scanner.kt`, `Review.kt`, `ScanModel.kt`, `DocCamera.kt`, `DocVision.kt` – the document scanner.
 - `Viewer.kt` – the in-app PDF viewer (Jetpack PDF).
-- `Storage.kt`, `Files.kt`, `Backup.kt` – saved files and two-way Google Drive sync.
+- `Storage.kt`, `Files.kt` - saved files, folders and local file management.
 
 ## Conventions
 

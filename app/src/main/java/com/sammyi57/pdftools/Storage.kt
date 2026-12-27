@@ -16,6 +16,7 @@ import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import java.io.File
 
 // Outputs live in the app's files folder ("PDF Tools", one level of folders) so they survive restarts; the cache can
@@ -24,7 +25,9 @@ import java.io.File
 data class Saved(val name: String, val path: String, val size: Long, val modified: Long)
 data class Folder(val name: String, val path: String)
 
-/** A file chosen as a tool's input: from the device (copied into the cache), from Files, or from Drive. */
+val json = Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true; encodeDefaults = true }
+
+/** A file chosen as a tool's input: from the device or from the app's saved files. */
 @Serializable
 data class Picked(val name: String, val path: String, val size: Long? = null)
 
@@ -34,15 +37,11 @@ object Store {
     private set
 
   fun changed() {
-    version++
-    syncSoon() // mirrored to Google Drive when sync is on
-  }
-
-  /** For changes sync itself made (downloads, deletions from Drive): show them, without syncing again. */
-  fun refreshOnly() {
+    synchronized(savedIndexLock) { savedIndexCache = null }
     version++
   }
 }
+
 
 private val BAD = Regex("[\\\\/:*?\"<>|]+")
 fun cleanName(s: String) = s.replace(BAD, "_").trim()
@@ -164,15 +163,36 @@ fun renameFile(f: Saved, newName: String): Saved {
   val src = File(f.path)
   val dest = freeFile(base, ext, src.parentFile ?: rootFolder())
   src.renameTo(dest)
-  Store.changed() // Drive sync spots the same content under a new name and renames it there too
+  Store.changed()
   return f.copy(name = dest.name, path = dest.path)
 }
 
 fun listFiles(folder: String? = null): List<Saved> =
   (folder?.let(::File) ?: rootFolder()).listFiles()?.filter { it.isFile }?.map { it.toSaved() }?.sortedByDescending { it.modified } ?: emptyList()
 
+data class SavedFilesIndex(
+  val root: List<Saved>,
+  val folders: List<Pair<Folder, List<Saved>>>,
+  val all: List<Saved>,
+) {
+  fun filesIn(path: String?): List<Saved> = if (path == null) root else folders.firstOrNull { it.first.path == path }?.second.orEmpty()
+}
+
+private val savedIndexLock = Any()
+@Volatile private var savedIndexCache: SavedFilesIndex? = null
+
+/** Reads the app's files once per Store.version; tabs share the same immutable snapshot. */
+fun listSavedFilesIndex(): SavedFilesIndex = savedIndexCache ?: synchronized(savedIndexLock) {
+  savedIndexCache ?: run {
+    val root = listFiles()
+    val folders = listFolders().map { folder -> folder to listFiles(folder.path) }
+    val all = (root + folders.flatMap { it.second }).sortedByDescending { it.modified }
+    SavedFilesIndex(root, folders, all).also { savedIndexCache = it }
+  }
+}
+
 /** Every file across the root and all folders (for global search), newest first. */
-fun listAllFiles(): List<Saved> = (listFiles() + listFolders().flatMap { listFiles(it.path) }).sortedByDescending { it.modified }
+fun listAllFiles(): List<Saved> = listSavedFilesIndex().all
 
 /** Preview outputs live in the cache and are pruned, so nothing lands in Files until the user runs the tool. */
 fun saveTemp(name: String, bytes: ByteArray): File {
@@ -202,10 +222,16 @@ fun share(path: String, name: String = File(path).name) {
   ctx.startActivity(Intent.createChooser(send, null).apply { if (ctx === appContext) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
 }
 
-/** PDFs open in the app's own viewer where the phone supports it; everything else goes to the phone's app for it. */
+/** In-app Word reader; avoids depending on an office app being installed on the phone. */
+object WordViewer {
+  var open: ((path: String, name: String) -> Unit)? = null
+}
+
+/** PDFs and Word documents open in PDF Studio; other formats use a compatible phone app. */
 fun openFile(path: String, name: String = File(path).name) {
-  val inApp = Viewer.open
-  if (name.lowercase().endsWith(".pdf") && Viewer.supported && inApp != null) return inApp(path, name)
+  val lower = name.lowercase()
+  if (lower.endsWith(".pdf") && Viewer.supported) Viewer.open?.let { return it(path, name) }
+  if (lower.endsWith(".docx")) WordViewer.open?.let { return it(path, name) }
   openExternally(path, name)
 }
 
@@ -297,17 +323,24 @@ fun mimeOfPicked(path: String): String? = try {
  * picker was closed. Android adds " (1)" itself when the name is taken there.
  */
 suspend fun saveToDevice(f: Saved): String {
+  val source = File(f.path).takeIf { it.isFile } ?: error(str(R.string.files_something_wrong))
   val tree = awaitResult(ActivityResultContracts.OpenDocumentTree(), null) ?: return ""
   val cr = appContext.contentResolver
   val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
   withContext(Dispatchers.IO) {
     val doc = DocumentsContract.createDocument(cr, parent, mimeOf(f.name), f.name) ?: error(str(R.string.files_cant_save_there))
-    cr.openOutputStream(doc)?.use { out -> File(f.path).inputStream().use { it.copyTo(out) } }
+    try {
+      val output = cr.openOutputStream(doc) ?: error(str(R.string.files_cant_save_there))
+      output.use { out -> source.inputStream().use { input -> input.copyTo(out) } }
+    } catch (e: Exception) {
+      runCatching { DocumentsContract.deleteDocument(cr, doc) }
+      throw e
+    }
   }
-  return Uri.decode(tree.toString()).split('/', ':').lastOrNull { it.isNotEmpty() } ?: str(R.string.files_your_folder) // …/tree/primary:Download -> Download
+  return Uri.decode(tree.toString()).split('/', ':').lastOrNull { it.isNotEmpty() } ?: str(R.string.files_your_folder)
 }
 
-/** Save as Word doc / Save as JPEG: converted, then moved in next to the PDF (not synced: Drive sync is PDFs only). */
+/** Save as Word doc / Save as JPEG: converted, then moved in next to the PDF. */
 fun exportAs(pdf: Saved, toWord: Boolean): Saved {
   val tmp = if (toWord) pdfToDocx(pdf.path) else pdfToJpeg(pdf.path)
   val dir = File(pdf.path).parentFile ?: rootFolder()

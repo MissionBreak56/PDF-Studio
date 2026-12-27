@@ -44,7 +44,9 @@ object PageDetector {
 
     // Close away dark text and thin marks, then smooth; page borders survive.
     val clean = Mat()
-    Imgproc.morphologyEx(small, clean, Imgproc.MORPH_CLOSE, Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(9.0, 9.0)))
+    val closeKernel = Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(9.0, 9.0))
+    Imgproc.morphologyEx(small, clean, Imgproc.MORPH_CLOSE, closeKernel)
+    closeKernel.release()
     Imgproc.medianBlur(clean, clean, 5)
     var edges = channelEdges(clean, 20.0, 60.0)
     if (Core.countNonZero(edges) > edges.total() * 0.06) { // busy texture: smooth harder, demand stronger edges
@@ -53,12 +55,14 @@ object PageDetector {
       edges = channelEdges(clean, 40.0, 110.0)
     }
     val thin = edges.clone()
-    DocModel.corners(small)?.let { ml ->
+    runCatching { DocModel.corners(small) }.getOrNull()?.let { ml ->
       val snapped = refine(thin, Array(4) { Point(ml[it].x * w, ml[it].y * h) }, w, h)
       listOf(small, clean, edges, thin).forEach { it.release() }
       return snapped.flatMap { listOf(it.x / w, it.y / h) }.toDoubleArray()
     }
-    Imgproc.dilate(edges, edges, Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(3.0, 3.0)))
+    val dilateKernel = Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(3.0, 3.0))
+    Imgproc.dilate(edges, edges, dilateKernel)
+    dilateKernel.release()
 
     val px = ByteArray(w * h * 3)
     clean.get(0, 0, px)
@@ -66,21 +70,39 @@ object PageDetector {
 
     // Outline candidates.
     val contours = ArrayList<MatOfPoint>()
-    Imgproc.findContours(edges.clone(), contours, Mat(), Imgproc.RETR_LIST, Imgproc.CHAIN_APPROX_SIMPLE)
-    for (c in contours.sortedByDescending { Imgproc.contourArea(it) }.take(6)) {
-      val idx = MatOfInt()
-      Imgproc.convexHull(c, idx)
-      val pts = c.toArray()
-      val hull = MatOfPoint2f(*idx.toArray().map { pts[it] }.toTypedArray())
-      val peri = Imgproc.arcLength(hull, true)
-      for (eps in doubleArrayOf(0.02, 0.04, 0.07)) {
-        val approx = MatOfPoint2f()
-        Imgproc.approxPolyDP(hull, approx, eps * peri, true)
-        if (approx.total() == 4L) {
-          cands.add(approx.toArray())
-          break
+    val contourInput = edges.clone()
+    val hierarchy = Mat()
+    try {
+      Imgproc.findContours(contourInput, contours, hierarchy, Imgproc.RETR_LIST, Imgproc.CHAIN_APPROX_SIMPLE)
+      for (c in contours.sortedByDescending { Imgproc.contourArea(it) }.take(6)) {
+        val idx = MatOfInt()
+        val hull = MatOfPoint2f()
+        try {
+          Imgproc.convexHull(c, idx)
+          val pts = c.toArray()
+          hull.fromArray(*idx.toArray().map { pts[it] }.toTypedArray())
+          val peri = Imgproc.arcLength(hull, true)
+          for (eps in doubleArrayOf(0.02, 0.04, 0.07)) {
+            val approx = MatOfPoint2f()
+            try {
+              Imgproc.approxPolyDP(hull, approx, eps * peri, true)
+              if (approx.total() == 4L) {
+                cands.add(approx.toArray())
+                break
+              }
+            } finally {
+              approx.release()
+            }
+          }
+        } finally {
+          idx.release()
+          hull.release()
         }
       }
+    } finally {
+      contourInput.release()
+      hierarchy.release()
+      contours.forEach { it.release() }
     }
 
     // Line candidates: the strongest distinct near-horizontal and near-vertical lines, plus the frame border.
@@ -162,12 +184,23 @@ object PageDetector {
     }
     var real = 0
     var sum = 0.0
+    var strongSides = 0
     var weakest = 1.0
     for (i in 0 until 4) {
       val s = support(px, q[i], q[(i + 1) % 4], w, h)
-      if (s == null) sum += 0.5 else { real++; sum += s; weakest = min(weakest, s) }
+      if (s == null) {
+        sum += 0.5
+      } else {
+        real++
+        sum += s
+        weakest = min(weakest, s)
+        if (s >= 0.55) strongSides++
+      }
     }
-    if (real < 2 || weakest < 0.55) return 0.0
+    // A hand or another object can hide part of one edge. Accept one weak side only
+    // when the other three sides provide strong, independent evidence.
+    if (real < 2 || (real >= 3 && (strongSides < real - 1 || weakest < 0.20)) ||
+      (real < 3 && weakest < 0.55)) return 0.0
     return sum / 4 * (0.6 + 0.4 * sqrt(area)) // a frame-border side counts as half the evidence of a real edge
   }
 
@@ -201,17 +234,23 @@ object PageDetector {
   // 0..1: inside brighter and less colorful than just outside, like paper on a table.
   private fun paperness(hsv: Mat, q: Array<Point>, w: Int, h: Int): Double {
     val mask = Mat.zeros(h, w, CvType.CV_8U)
-    Imgproc.fillPoly(mask, listOf(MatOfPoint(*q.map { Point(it.x.roundToInt().toDouble(), it.y.roundToInt().toDouble()) }.toTypedArray())), Scalar(255.0))
-    val inner = Mat(); val outer = Mat()
-    Imgproc.erode(mask, inner, Mat.ones(7, 7, CvType.CV_8U))
-    Imgproc.dilate(mask, outer, Mat.ones(15, 15, CvType.CV_8U))
-    Core.subtract(outer, mask, outer)
-    val r = if (Core.countNonZero(outer) == 0) 0.5 else {
-      val i = Core.mean(hsv, inner).`val`; val o = Core.mean(hsv, outer).`val`
-      (0.5 + (i[2] - o[2]) / 120 + (o[1] - i[1]) / 240).coerceIn(0.0, 1.0)
+    val polygon = MatOfPoint(*q.map { Point(it.x.roundToInt().toDouble(), it.y.roundToInt().toDouble()) }.toTypedArray())
+    val inner = Mat()
+    val outer = Mat()
+    val innerKernel = Mat.ones(7, 7, CvType.CV_8U)
+    val outerKernel = Mat.ones(15, 15, CvType.CV_8U)
+    try {
+      Imgproc.fillPoly(mask, listOf(polygon), Scalar(255.0))
+      Imgproc.erode(mask, inner, innerKernel)
+      Imgproc.dilate(mask, outer, outerKernel)
+      Core.subtract(outer, mask, outer)
+      return if (Core.countNonZero(outer) == 0) 0.5 else {
+        val i = Core.mean(hsv, inner).`val`; val o = Core.mean(hsv, outer).`val`
+        (0.5 + (i[2] - o[2]) / 120 + (o[1] - i[1]) / 240).coerceIn(0.0, 1.0)
+      }
+    } finally {
+      listOf(mask, polygon, inner, outer, innerKernel, outerKernel).forEach { it.release() }
     }
-    listOf(mask, inner, outer).forEach { it.release() }
-    return r
   }
 
   // Re-fits each side to the thin edge pixels within 5 px of it and re-intersects neighbours.
@@ -229,9 +268,15 @@ object PageDetector {
         abs(rx * -uy + ry * ux) < 5 && t > len * 0.1 && t < len * 0.9
       }
       if (near.size < 12) null else {
+        val points = MatOfPoint2f(*near.toTypedArray())
         val line = Mat()
-        Imgproc.fitLine(MatOfPoint2f(*near.toTypedArray()), line, Imgproc.DIST_HUBER, 0.0, 0.01, 0.01)
-        DoubleArray(4) { line.get(it, 0)[0] }.also { line.release() } // vx, vy, x0, y0
+        try {
+          Imgproc.fitLine(points, line, Imgproc.DIST_HUBER, 0.0, 0.01, 0.01)
+          DoubleArray(4) { line.get(it, 0)[0] } // vx, vy, x0, y0
+        } finally {
+          points.release()
+          line.release()
+        }
       }
     }
     nz.release()

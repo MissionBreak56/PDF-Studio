@@ -17,6 +17,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.lerp
@@ -140,7 +141,7 @@ fun Review(
   }
 
   Column(Modifier.fillMaxSize().background(ScanUi.bg).statusBarsPadding().navigationBarsPadding()) {
-    AnimatedContent(selecting, label = "bar", transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }) { sel ->
+    AnimatedContent(selecting, label = "bar", transitionSpec = { fadeIn(tween(75)) togetherWith fadeOut(tween(75)) }) { sel ->
       Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (sel) {
           Tap(I.close, stringResource(R.string.scan_cancel_selection)) { selected = emptyList() }
@@ -320,7 +321,30 @@ fun PagePreview(page: ScanPage, maxW: Dp, maxH: Dp, flat: Boolean) {
   val gap = if (sheets.size > 1) 6f else 0f
   val k = min((maxW.value - gap) / sheets.sumOf { it.W.toDouble() }.toFloat(), maxH.value / sheets.maxOf { it.H })
   val pending = page.shots.any { !it.rendered }
-  Row(horizontalArrangement = Arrangement.spacedBy(gap.dp), verticalAlignment = Alignment.CenterVertically) {
+  var zoom by remember(page.id, flat) { mutableFloatStateOf(1f) }
+  var pan by remember(page.id, flat) { mutableStateOf(Offset.Zero) }
+  val zoomModifier = if (flat) Modifier else Modifier
+    .pointerInput(page.id) {
+      detectTransformGestures { centroid, panChange, zoomChange, _ ->
+        val next = (zoom * zoomChange).coerceIn(1f, 5f)
+        val factor = next / zoom
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val translated = pan * factor + (centroid - center) * (1f - factor) + panChange
+        zoom = next
+        pan = if (next <= 1.001f) Offset.Zero else Offset(
+          translated.x.coerceIn(-size.width * (next - 1f) / 2f, size.width * (next - 1f) / 2f),
+          translated.y.coerceIn(-size.height * (next - 1f) / 2f, size.height * (next - 1f) / 2f),
+        )
+      }
+    }
+    .pointerInput(page.id) {
+      detectTapGestures(onDoubleTap = {
+        zoom = 1f
+        pan = Offset.Zero
+      })
+    }
+    .graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y }
+  Row(zoomModifier, horizontalArrangement = Arrangement.spacedBy(gap.dp), verticalAlignment = Alignment.CenterVertically) {
     sheets.forEach { sheet ->
       Box(Modifier.size((sheet.W * k).dp, (sheet.H * k).dp).then(if (!flat) Modifier.shadow(10.dp) else Modifier).background(Color.White).clip(RoundedCornerShape(0.dp))) {
         sheet.items.forEach { it ->

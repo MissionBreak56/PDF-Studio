@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -49,6 +51,7 @@ object DevicePdfs {
 
   /** Opens the system screen where "All files access" is switched on for this app. */
   fun openSettings() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
     val ctx = hostActivity ?: return
     val own = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${ctx.packageName}"))
     try { ctx.startActivity(own) } catch (_: Exception) { ctx.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
@@ -94,7 +97,7 @@ object DevicePdfs {
   fun stale() = System.currentTimeMillis() - cacheFile.lastModified() > STALE_MS
 }
 
-private enum class PhoneFilter(@androidx.annotation.StringRes val res: Int) {
+internal enum class PhoneFilter(@androidx.annotation.StringRes val res: Int) {
   All(R.string.files_filter_all), Recent(R.string.files_filter_recent), Large(R.string.files_filter_large);
 
   val label get() = str(res)
@@ -108,82 +111,159 @@ fun <K> ChipRow(options: List<Pair<K, String>>, value: K, modifier: Modifier = M
   }
 }
 
+internal data class PhoneFilesState(
+  val allowed: Boolean,
+  val permissionChecked: Boolean,
+  val loading: Boolean,
+  val busy: Boolean,
+  val filter: PhoneFilter,
+  val query: String,
+  val hits: List<Saved>,
+  val groups: List<Pair<String, List<Saved>>>,
+  val onFilterChange: (PhoneFilter) -> Unit,
+  val onRescan: () -> Unit,
+  val onBrowse: () -> Unit,
+  val onOpen: (Saved) -> Unit,
+)
+
 @Composable
-fun PhoneFiles(query: String) {
+internal fun rememberPhoneFiles(query: String, active: Boolean): PhoneFilesState {
   val scope = rememberCoroutineScope()
   var filter by rememberSaveable { mutableStateOf(PhoneFilter.All) }
-  var allowed by remember { mutableStateOf(DevicePdfs.allowed()) }
-  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { allowed = DevicePdfs.allowed() } // back from the settings screen
+  var allowed by remember { mutableStateOf(false) }
+  var permissionChecked by remember { mutableStateOf(false) }
   var files by remember { mutableStateOf(DevicePdfs.cached) }
   var busy by remember { mutableStateOf(false) }
   val rescan: suspend () -> Unit = {
-    busy = true
-    files = withContext(Dispatchers.IO) { DevicePdfs.scan() }
-    busy = false
+    if (!busy) {
+      busy = true
+      try {
+        files = withContext(Dispatchers.IO) { DevicePdfs.scan() }
+      } finally {
+        busy = false
+      }
+    }
   }
-  LaunchedEffect(allowed) {
-    if (!allowed) return@LaunchedEffect
+  LaunchedEffect(active) {
+    if (!active) return@LaunchedEffect
+    val access = withContext(Dispatchers.IO) { DevicePdfs.allowed() }
+    allowed = access
+    permissionChecked = true
+  }
+  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+    scope.launch {
+      val access = withContext(Dispatchers.IO) { DevicePdfs.allowed() }
+      allowed = access
+      permissionChecked = true
+    }
+  }
+  LaunchedEffect(allowed, active) {
+    if (!active || !allowed) return@LaunchedEffect
     if (files == null) files = withContext(Dispatchers.IO) { DevicePdfs.load() }
     if (files == null || DevicePdfs.stale()) rescan()
   }
 
-  if (!allowed) {
-    Empty(
-      { ToolArt("files", 112.dp) },
-      stringResource(R.string.files_phone_title),
-      if (DevicePdfs.legacy) stringResource(R.string.files_phone_legacy)
-      else stringResource(R.string.files_phone_allow_hint),
-    ) {
-      if (DevicePdfs.legacy) Btn(stringResource(R.string.files_browse_pdf), Modifier.fillMaxWidth(), I.folderOutline) {
-        scope.launch { pickPdfs(false).firstOrNull()?.let { openFile(it.path, it.name) } }
-      } else Btn(stringResource(R.string.files_allow_access), Modifier.fillMaxWidth(), I.folderOutline) { DevicePdfs.openSettings() }
+  val needle = query.trim()
+  val hits = remember(files, needle, filter) {
+    files.orEmpty().filter {
+      (needle.isEmpty() || it.name.contains(needle, ignoreCase = true)) && when (filter) {
+        PhoneFilter.All -> true
+        PhoneFilter.Recent -> System.currentTimeMillis() - it.modified < 7 * 86_400_000L
+        PhoneFilter.Large -> it.size >= 5_000_000L
+      }
+    }
+  }
+  val groups = remember(hits) { byDay(hits.take(MAX_SHOWN)) { it.modified } }
+  return PhoneFilesState(
+    allowed = allowed,
+    permissionChecked = permissionChecked,
+    loading = files == null,
+    busy = busy,
+    filter = filter,
+    query = needle,
+    hits = hits,
+    groups = groups,
+    onFilterChange = { filter = it },
+    onRescan = { if (!busy) scope.launch { rescan() } },
+    onBrowse = { scope.launch { pickPdfs(false).firstOrNull()?.let { openFile(it.path, it.name) } } },
+    onOpen = { file -> scope.launch { importIncoming(Uri.fromFile(File(file.path)))?.let { openFile(it.path, it.name) } } },
+  )
+}
+
+internal fun LazyListScope.PhoneFiles(state: PhoneFilesState) {
+  if (!state.permissionChecked) {
+    item(key = "phone-files-permission-check") {
+      Spinner(modifier = Modifier.fillMaxWidth().padding(top = 36.dp))
     }
     return
   }
 
-  val all = files
-  if (all == null) {
-    T(stringResource(R.string.files_looking), Type.body, c.sub, Modifier.fillMaxWidth().padding(top = 36.dp), align = TextAlign.Center)
+  if (!state.allowed) {
+    item(key = "phone-files-permission") {
+      Empty(
+        { ToolArt("files", 88.dp) },
+        stringResource(R.string.files_phone_title),
+        if (DevicePdfs.legacy) stringResource(R.string.files_phone_legacy)
+        else stringResource(R.string.files_phone_allow_hint),
+      ) {
+        if (DevicePdfs.legacy) Btn(stringResource(R.string.files_browse_pdf), Modifier.fillMaxWidth(), I.folderOutline, onClick = state.onBrowse)
+        else Btn(stringResource(R.string.files_allow_access), Modifier.fillMaxWidth(), I.folderOutline) { DevicePdfs.openSettings() }
+      }
+    }
     return
   }
-  val needle = query.trim().lowercase()
-  val hits = all.filter {
-    (needle.isEmpty() || it.name.lowercase().contains(needle)) && when (filter) {
-      PhoneFilter.All -> true
-      PhoneFilter.Recent -> System.currentTimeMillis() - it.modified < 7 * 86_400_000L
-      PhoneFilter.Large -> it.size >= 5_000_000L
+
+  if (state.loading) {
+    item(key = "phone-files-loading") {
+      T(stringResource(R.string.files_looking), Type.body, c.sub, Modifier.fillMaxWidth().padding(top = 36.dp), align = TextAlign.Center)
     }
+    return
   }
-  Column(Modifier.padding(top = 14.dp)) {
-    ChipRow(PhoneFilter.entries.map { it to it.label }, filter, Modifier.padding(bottom = 6.dp)) { filter = it }
-    if (hits.isEmpty()) {
+
+  item(key = "phone-files-filters") {
+    ChipRow(PhoneFilter.entries.map { it to it.label }, state.filter, Modifier.padding(top = 14.dp, bottom = 6.dp), state.onFilterChange)
+  }
+
+  if (state.hits.isEmpty()) {
+    item(key = "phone-files-empty") {
       T(
-        if (needle.isEmpty()) stringResource(R.string.files_phone_none) else stringResource(R.string.files_phone_no_match, query.trim()),
+        if (state.query.isEmpty()) stringResource(R.string.files_phone_none)
+        else stringResource(R.string.files_phone_no_match, state.query),
         Type.body, c.sub, Modifier.fillMaxWidth().padding(top = 36.dp), align = TextAlign.Center,
       )
-      return@Column
     }
-    byDay(hits.take(MAX_SHOWN)) { it.modified }.forEachIndexed { gi, (label, items) ->
-      if (gi == 0) GroupLabel(label, if (busy) stringResource(R.string.files_scanning) else stringResource(R.string.files_rescan), { if (!busy) scope.launch { rescan() } }, first = true)
-      else GroupLabel(label)
-      Group {
-        items.forEachIndexed { i, f ->
-          ListRow(
-            stem(f.name), first = i == 0, lead = { DocGlyph(kindOf(f.name)) }, marquee = true,
-            subtitle = File(f.path).parentFile?.name ?: "",
-            onClick = { scope.launch { importIncoming(Uri.fromFile(File(f.path)))?.let { openFile(it.path, it.name) } } },
-          ) {
-            // Size over time in a fixed-width column, so every row lines up at the right edge.
-            Column(Modifier.width(62.dp), horizontalAlignment = Alignment.End) {
-              T(fmtSize(f.size), Type.med.copy(fontSize = 12.5.sp, lineHeight = 17.sp), c.ink, maxLines = 1)
-              T(fmtTime(f.modified), Type.small.copy(fontSize = 11.5.sp, lineHeight = 16.sp), c.sub, maxLines = 1)
-            }
+    return
+  }
+
+  state.groups.forEachIndexed { gi, group ->
+    val (label, dayFiles) = group
+    item(key = "phone-files-day-$gi-$label") {
+      GroupLabel(
+        label,
+        if (gi == 0) if (state.busy) stringResource(R.string.files_scanning) else stringResource(R.string.files_rescan) else null,
+        if (gi == 0) state.onRescan else null,
+        first = gi == 0,
+      )
+    }
+    items(dayFiles, key = { "phone-${it.path}" }) { file ->
+      Group(Modifier.padding(bottom = 4.dp)) {
+        ListRow(
+          stem(file.name), first = true, lead = { DocGlyph(kindOf(file.name)) }, marquee = true,
+          subtitle = File(file.path).parentFile?.name ?: "",
+          onClick = { state.onOpen(file) },
+        ) {
+          Column(Modifier.width(62.dp), horizontalAlignment = Alignment.End) {
+            T(fmtSize(file.size), Type.med.copy(fontSize = 12.5.sp, lineHeight = 17.sp), c.ink, maxLines = 1)
+            T(fmtTime(file.modified), Type.small.copy(fontSize = 11.5.sp, lineHeight = 16.sp), c.sub, maxLines = 1)
           }
         }
       }
     }
-    if (hits.size > MAX_SHOWN) T(
-      stringResource(R.string.files_showing_newest, MAX_SHOWN, hits.size),
+  }
+
+  if (state.hits.size > MAX_SHOWN) item(key = "phone-files-limit") {
+    T(
+      stringResource(R.string.files_showing_newest, MAX_SHOWN, state.hits.size),
       Type.small, c.sub, Modifier.fillMaxWidth().padding(top = 18.dp), align = TextAlign.Center,
     )
   }
