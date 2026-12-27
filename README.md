@@ -63,17 +63,26 @@ Requisitos: JDK 17, Android SDK e Android Studio (opcional). O projeto usa Gradl
 
 O APK de depuração fica em `app/build/outputs/apk/debug/`. A opção `-PsideBySide` instala a versão de teste separadamente para evitar sobrescrever os dados da instalação principal.
 
+## Automação do repositório
+
+O GitHub Actions executa validação do Gradle Wrapper, testes unitários, compilação Kotlin e geração de APK de depuração em alterações enviadas à branch `main` e em pull requests. O APK de CI fica disponível como artefato por 14 dias.
+
+O Dependabot verifica semanalmente atualizações das dependências Gradle e das GitHub Actions.
+
 ## Estrutura
 
 - `app/src/main/`: código do aplicativo Android.
 - `app/src/test/`: testes unitários.
 - `app/src/androidTest/`: testes instrumentados.
-- `docs/`: política de privacidade e termos.
+- `docs/`: documentação do projeto.
 - `store-screenshots/`: imagens de apresentação do aplicativo.
+- `.github/workflows/`: automações de integração contínua.
 
 ## Desenvolvimento e contribuições
 
-Relate problemas e acompanhe as alterações pela aba [Issues](https://github.com/MissionBreak56/PDF-Studio/issues) do repositório. Antes de abrir uma solicitação, descreva a versão do Android, o aparelho utilizado e os passos para reproduzir o problema.
+Relate problemas e acompanhe as alterações pela aba [Issues](https://github.com/MissionBreak56/PDF-Studio/issues) do repositório. Use os modelos de bug e sugestão de funcionalidade para fornecer informações úteis.
+
+Consulte o [histórico de alterações](CHANGELOG.md) antes de atualizar. Para reportar uma possível vulnerabilidade, siga a [política de segurança](SECURITY.md) e não publique detalhes sensíveis em Issues públicas.
 
 ## Licenças
 
