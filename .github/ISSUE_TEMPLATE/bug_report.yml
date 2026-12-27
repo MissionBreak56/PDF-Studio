@@ -1,0 +1,61 @@
+name: Relatar um bug
+description: Informe um problema encontrado no PDF Studio.
+title: "[BUG] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Antes de enviar, verifique se o problema já foi relatado. Não anexe documentos pessoais ou PDFs com informações sensíveis.
+  - type: input
+    id: app-version
+    attributes:
+      label: Versão do PDF Studio
+      placeholder: "Ex.: 3.0.1"
+    validations:
+      required: true
+  - type: input
+    id: android-version
+    attributes:
+      label: Versão do Android
+      placeholder: "Ex.: Android 14"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Aparelho
+      placeholder: "Fabricante e modelo"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Como reproduzir
+      description: Descreva os passos em ordem.
+      placeholder: |
+        1. Abra...
+        2. Selecione...
+        3. Toque em...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportamento esperado
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Comportamento observado
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Informações adicionais
+      description: Inclua mensagens de erro sem dados pessoais.
+    validations:
+      required: false
