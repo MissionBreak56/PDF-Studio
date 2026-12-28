@@ -6,6 +6,15 @@ O formato segue a convenção Keep a Changelog. As versões usam a numeração S
 
 ## [Em desenvolvimento]
 
+## [3.0.3]
+
+### Alterado
+- Compactação de resultados em ZIP diretamente no disco ao compartilhar vários arquivos.
+- O CI também compila o APK otimizado.
+
+### Adicionado
+- Cancelamento de operações de ferramentas, com verificação entre arquivos e etapas.
+
 ## [3.0.2]
 
 ### Alterado

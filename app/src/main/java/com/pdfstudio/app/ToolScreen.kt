@@ -57,8 +57,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import java.io.File
@@ -135,6 +138,8 @@ fun ToolScreen(id: String, resume: Boolean) {
   var files by remember { mutableStateOf<List<Picked>>(draft?.files?.map { it.toPicked() } ?: emptyList()) }
   var opts by remember { mutableStateOf<Opts>(draft?.opts ?: defaults(tool.opts)) }
   var busy by remember { mutableStateOf("") } // "run" | "preview"
+  var processing by remember { mutableStateOf(false) }
+  var operation by remember { mutableStateOf<Job?>(null) }
   var error by remember { mutableStateOf("") }
   var results by remember { mutableStateOf<List<Saved>>(emptyList()) }
   var appFiles by remember { mutableStateOf(false) }
@@ -177,15 +182,17 @@ fun ToolScreen(id: String, resume: Boolean) {
   val pickDevice = { scope.launch { addFiles(pickPdfs(multi)) }; Unit }
 
   val exec = { mode: String ->
-    scope.launch {
+    if (busy.isEmpty()) operation = scope.launch {
       busy = mode
+      processing = true
       error = ""
       results = emptyList()
       try {
-        val outs = withContext(Dispatchers.Default) {
+        val outs = runInterruptible(Dispatchers.Default) {
           val inputs = files.map { Named(it.name, File(it.path)) }
           tool.run(inputs, opts)
         }
+        processing = false
         val base = stripPdf(files[0].name)
         val nameOf = { o: Output -> if (o.full) o.name else if (o.name.isNotEmpty()) "$base-${o.name}" else base }
         when {
@@ -194,14 +201,19 @@ fun ToolScreen(id: String, resume: Boolean) {
           outs.all { it.full } -> results = withContext(Dispatchers.IO) { outs.map { saveBytes(it.name, it.ext, it.bytes) } } // already named per input
           else -> naming = outs to if (outs.size == 1) nameOf(outs[0]) else base
         }
+      } catch (e: CancellationException) {
+        throw e
       } catch (e: UserError) {
         error = e.message ?: ""
       } catch (_: OutOfMemoryError) {
         error = str(R.string.screen_err_too_big)
       } catch (e: Exception) {
         error = e.message ?: str(R.string.screen_err_generic)
+      } finally {
+        processing = false
+        busy = ""
+        operation = null
       }
-      busy = ""
     }
     Unit
   }
@@ -265,13 +277,18 @@ fun ToolScreen(id: String, resume: Boolean) {
 
     Btn(
       if (busy == "run") stringResource(R.string.screen_busy, tool.doing) else tool.cta, Modifier.fillMaxWidth().padding(top = 28.dp), kind = BtnKind.Accent, busy = busy == "run",
-      enabled = ready && busy != "preview",
+      enabled = ready && busy.isEmpty(),
     ) { exec("run") }
     if (!tool.noPreview) {
       Btn(
         stringResource(if (busy == "preview") R.string.screen_preparing_preview else R.string.screen_preview_result), Modifier.fillMaxWidth().padding(top = 10.dp), I.eyeOutline, BtnKind.Secondary,
-        busy = busy == "preview", enabled = ready && busy != "run",
+        busy = busy == "preview", enabled = ready && busy.isEmpty(),
       ) { exec("preview") }
+    }
+    if (processing) {
+      Btn(stringResource(R.string.screen_cancel), Modifier.fillMaxWidth().padding(top = 10.dp), kind = BtnKind.Secondary) {
+        operation?.cancel()
+      }
     }
 
     AnimatedVisibility(error.isNotEmpty(), enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
@@ -301,7 +318,13 @@ fun ToolScreen(id: String, resume: Boolean) {
         if (results.size > 1) {
           Btn(stringResource(R.string.screen_share_zip), Modifier.fillMaxWidth().padding(top = 10.dp), I.folderZipOutline, BtnKind.Secondary) {
             scope.launch {
-              val z = withContext(Dispatchers.IO) { saveBytes("${files.firstOrNull()?.name?.let(::stripPdf) ?: "export"}-all", "zip", zipFiles(results.map { Named(it.name, File(it.path).readBytes()) })) }
+              val z = withContext(Dispatchers.IO) {
+                val tmp = File.createTempFile("bundle-", ".zip", appContext.cacheDir)
+                try {
+                  tmp.outputStream().use { writeZipFiles(results.map { Named(it.name, File(it.path)) }, it) }
+                  adoptTemp(tmp, "${files.firstOrNull()?.name?.let(::stripPdf) ?: "export"}-all", "zip")
+                } finally { tmp.delete() }
+              }
               share(z.path, z.name)
             }
           }

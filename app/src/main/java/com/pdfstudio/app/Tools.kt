@@ -162,6 +162,7 @@ private fun runWorkflow(files: List<Named>, steps: List<WorkflowStep>): List<Out
   if (steps.isEmpty()) fail(str(R.string.tools_err_add_step))
   var cur = files.map { it.renamed(it.name.replace(Regex("\\.pdf$", RegexOption.IGNORE_CASE), "")) }
   for (step in steps) {
+    checkProcessingCancelled()
     val t = toolById(step.op) ?: fail(str(R.string.tools_err_step_gone))
     val opts = JsonObject(step.opts + (t.step?.fixed ?: NoOpts))
     if (t.input == Input.Pdfs) {
@@ -170,6 +171,7 @@ private fun runWorkflow(files: List<Named>, steps: List<WorkflowStep>): List<Out
       continue
     }
     cur = cur.flatMap { f -> // one file at a time keeps memory flat
+      checkProcessingCancelled()
       val outs = t.run(listOf(f), opts)
       outs.map { Named(if (outs.size > 1) "${f.name}-${it.name}" else f.name, it.bytes) }
     }

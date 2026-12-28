@@ -144,7 +144,10 @@ fun parseRanges(spec: String, n: Int): List<List<Int>> {
 fun merge(files: List<Named>): ByteArray {
   return PDDocument().use { out ->
     val merger = com.tom_roush.pdfbox.multipdf.PDFMergerUtility()
-    for (file in files) file.openPdf().use { src -> merger.appendDocument(out, src) }
+    for (file in files) {
+      checkProcessingCancelled()
+      file.openPdf().use { src -> merger.appendDocument(out, src) }
+    }
     out.bytes()
   }
 }
@@ -152,7 +155,7 @@ fun merge(files: List<Named>): ByteArray {
 fun alternate(files: List<Named>, reverse: Boolean): ByteArray {
   val sources = ArrayList<PDDocument>()
   try {
-    for (file in files) sources.add(file.openPdf())
+    for (file in files) { checkProcessingCancelled(); sources.add(file.openPdf()) }
     val stacks = sources.mapIndexed { i, src -> src.pages.toList().let { if (reverse && i > 0) it.reversed() else it } }
     return PDDocument().use { out ->
       for (i in 0 until (stacks.maxOfOrNull { it.size } ?: 0)) for (s in stacks) s.getOrNull(i)?.let { out.adopt(it) }
@@ -710,20 +713,39 @@ fun fillSign(bytes: ByteArray, items: List<SignItem>, images: Map<String, ByteAr
   doc.bytes()
 }
 
-fun zipFiles(files: List<Named>): ByteArray = ByteArrayOutputStream().use { bos ->
-  ZipOutputStream(bos).use { zip ->
+/** Checks between blocking operations so a cancelled job stops before starting the next file. */
+fun checkProcessingCancelled() {
+  if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException("Operação cancelada")
+}
+
+fun writeZipFiles(files: List<Named>, sink: java.io.OutputStream) {
+  checkProcessingCancelled()
+  ZipOutputStream(sink).use { zip ->
     val seen = HashSet<String>()
     files.forEachIndexed { i, f ->
+      checkProcessingCancelled()
       val base = File(f.name).name.ifEmpty { "document" }
       var name = base
       var suffix = i + 1
       while (!seen.add(name)) name = "${suffix++}-$base"
       zip.putNextEntry(ZipEntry(name))
-      f.openStream().use { it.copyTo(zip) }
+      f.openStream().use { input ->
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        while (true) {
+          checkProcessingCancelled()
+          val count = input.read(buffer)
+          if (count < 0) break
+          zip.write(buffer, 0, count)
+        }
+      }
       zip.closeEntry()
     }
   }
-  bos.toByteArray()
+}
+
+fun zipFiles(files: List<Named>): ByteArray = ByteArrayOutputStream().use { out ->
+  writeZipFiles(files, out)
+  out.toByteArray()
 }
 
 // ── Scanned pages ──────────────────────────────────────────────────────────

@@ -55,6 +55,9 @@ jobs:
       - name: Compile release Kotlin
         run: ./gradlew --no-daemon :app:compileReleaseKotlin
 
+      - name: Validar APK otimizado
+        run: ./gradlew --no-daemon :app:assembleRelease
+
       - name: Build debug APK
         run: ./gradlew --no-daemon :app:assembleDebug
 
