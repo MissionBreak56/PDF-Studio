@@ -22,7 +22,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
       - name: Validate Gradle Wrapper
-        uses: gradle/actions/wrapper-validation@v4
+        uses: gradle/actions/wrapper-validation@v6
 
   android:
     name: Build and test Android app
@@ -47,7 +47,7 @@ jobs:
           sdkmanager "platforms;android-36" "platforms;android-36-ext19" "build-tools;36.0.0"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Run unit tests
         run: ./gradlew --no-daemon :app:testReleaseUnitTest
@@ -80,7 +80,7 @@ jobs:
           packages: platform-tools
       - name: Install build SDK
         run: sdkmanager "platforms;android-36" "platforms;android-36-ext19" "build-tools;36.0.0"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
