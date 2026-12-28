@@ -35,3 +35,4 @@ Use `-PsideBySide` nos testes instrumentados para instalar a versão de teste se
 - Preserve os arquivos do usuário e não altere a chave de assinatura.
 - O endereço oficial do repositório é `https://github.com/MissionBreak56/PDF-Studio`.
 - Não envie alterações para outros repositórios remotos.
+- Escreva sempre os títulos e as descrições das releases em português brasileiro.
