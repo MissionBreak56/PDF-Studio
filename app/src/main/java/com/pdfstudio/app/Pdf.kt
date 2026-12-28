@@ -42,7 +42,14 @@ class UserError(message: String) : Exception(message)
 
 fun fail(message: String): Nothing = throw UserError(message)
 
-class Named(val name: String, val bytes: ByteArray)
+class Named private constructor(val name: String, private val data: ByteArray?, val file: File?) {
+  constructor(name: String, bytes: ByteArray) : this(name, bytes, null)
+  constructor(name: String, file: File) : this(name, null, file)
+  val bytes: ByteArray get() = data ?: file!!.readBytes()
+  fun openStream() = file?.inputStream() ?: data!!.inputStream()
+  fun renamed(name: String) = Named(name, data, file)
+  fun openPdf() = if (file != null) loadPdf(file) else loadPdf(bytes)
+}
 
 /** Page sizes in points, portrait. */
 val SIZES: Map<String, Pair<Float, Float>> = linkedMapOf(
@@ -97,6 +104,14 @@ fun loadPdf(bytes: ByteArray): PDDocument = try {
   fail(str(R.string.tools_err_pdf_unreadable))
 }
 
+fun loadPdf(file: File): PDDocument = try {
+  loadPdfDocument(file)
+} catch (_: InvalidPasswordException) {
+  fail(str(R.string.tools_err_pdf_locked))
+} catch (_: Exception) {
+  fail(str(R.string.tools_err_pdf_unreadable))
+}
+
 fun PDDocument.bytes(): ByteArray = ByteArrayOutputStream().use { save(it); it.toByteArray() }
 
 private val PDPage.rot get() = ((rotation % 360) + 360) % 360
@@ -127,20 +142,17 @@ fun parseRanges(spec: String, n: Int): List<List<Int>> {
 }
 
 fun merge(files: List<Named>): ByteArray {
-  val sources = files.map { loadPdf(it.bytes) }
-  try {
-    return PDDocument().use { out ->
-      for (src in sources) for (p in src.pages) out.adopt(p)
-      out.bytes()
-    }
-  } finally {
-    sources.forEach { it.close() }
+  return PDDocument().use { out ->
+    val merger = com.tom_roush.pdfbox.multipdf.PDFMergerUtility()
+    for (file in files) file.openPdf().use { src -> merger.appendDocument(out, src) }
+    out.bytes()
   }
 }
 
 fun alternate(files: List<Named>, reverse: Boolean): ByteArray {
-  val sources = files.map { loadPdf(it.bytes) }
+  val sources = ArrayList<PDDocument>()
   try {
+    for (file in files) sources.add(file.openPdf())
     val stacks = sources.mapIndexed { i, src -> src.pages.toList().let { if (reverse && i > 0) it.reversed() else it } }
     return PDDocument().use { out ->
       for (i in 0 until (stacks.maxOfOrNull { it.size } ?: 0)) for (s in stacks) s.getOrNull(i)?.let { out.adopt(it) }
@@ -702,10 +714,12 @@ fun zipFiles(files: List<Named>): ByteArray = ByteArrayOutputStream().use { bos 
   ZipOutputStream(bos).use { zip ->
     val seen = HashSet<String>()
     files.forEachIndexed { i, f ->
-      val name = if (f.name in seen) "${i + 1}-${f.name}" else f.name
-      seen.add(name)
+      val base = File(f.name).name.ifEmpty { "document" }
+      var name = base
+      var suffix = i + 1
+      while (!seen.add(name)) name = "${suffix++}-$base"
       zip.putNextEntry(ZipEntry(name))
-      zip.write(f.bytes)
+      f.openStream().use { it.copyTo(zip) }
       zip.closeEntry()
     }
   }

@@ -25,7 +25,7 @@ O PDF Studio reúne ferramentas de PDF e scanner de documentos em uma interface 
 
 - Nome: PDF Studio
 - Identificador Android: `com.pdfstudio.app`
-- Versão atual do código: `3.0.1`
+- Versão atual do código: `3.0.2`
 - Idioma: português brasileiro (PT-BR)
 - Aparência: modo escuro fixo
 - Android mínimo: 7.0 (API 24)

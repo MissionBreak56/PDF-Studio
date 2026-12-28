@@ -183,7 +183,7 @@ fun ToolScreen(id: String, resume: Boolean) {
       results = emptyList()
       try {
         val outs = withContext(Dispatchers.Default) {
-          val inputs = files.map { Named(it.name, File(it.path).readBytes()) }
+          val inputs = files.map { Named(it.name, File(it.path)) }
           tool.run(inputs, opts)
         }
         val base = stripPdf(files[0].name)

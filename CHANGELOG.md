@@ -6,17 +6,18 @@ O formato segue a convenção Keep a Changelog. As versões usam a numeração S
 
 ## [Em desenvolvimento]
 
-### Adicionado
-- 
+## [3.0.2]
 
 ### Alterado
-- 
+- Entradas de ferramentas são lidas sob demanda. A combinação e a criação de ZIP processam arquivos a partir do disco.
+- Editores de digitalização e controles de reordenação foram separados em arquivos próprios.
 
 ### Corrigido
-- 
+- A gravação de anotações usa substituição atômica do arquivo salvo.
+- O CI executa testes instrumentados em emulador Android.
 
 ### Segurança
-- 
+- Documentos locais são excluídos das regras de backup e transferência.
 
 ## [3.0.1]
 

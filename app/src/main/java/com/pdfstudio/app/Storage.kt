@@ -349,3 +349,17 @@ fun exportAs(pdf: Saved, toWord: Boolean): Saved {
   Store.changed()
   return f.toSaved()
 }
+
+/** Replaces a saved file only after the complete new content has been written and synced. */
+fun replaceSavedFile(source: File, destination: File) {
+  require(insideRoot(destination.path)) { "Destino fora dos arquivos do aplicativo" }
+  val atomic = android.util.AtomicFile(destination)
+  val stream = atomic.startWrite()
+  try {
+    source.inputStream().use { it.copyTo(stream) }
+    atomic.finishWrite(stream)
+  } catch (e: Exception) {
+    atomic.failWrite(stream)
+    throw e
+  }
+}

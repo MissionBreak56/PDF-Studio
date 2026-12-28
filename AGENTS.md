@@ -5,7 +5,7 @@ Aplicativo Android nativo desenvolvido em Kotlin e Jetpack Compose. A raiz deste
 - Nome do aplicativo: PDF Studio
 - Application ID: `com.pdfstudio.app`
 - Namespace Kotlin: `com.pdfstudio.app`
-- Versão atual: `3.0.1`
+- Versão atual: `3.0.2`
 - Interface fixa em português brasileiro e modo escuro.
 
 ## Compilar e testar

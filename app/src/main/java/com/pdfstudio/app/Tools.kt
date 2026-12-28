@@ -160,7 +160,7 @@ fun stepTools() = TOOLS.filter { it.id !in NOT_STEPS }
 
 private fun runWorkflow(files: List<Named>, steps: List<WorkflowStep>): List<Output> {
   if (steps.isEmpty()) fail(str(R.string.tools_err_add_step))
-  var cur = files.map { Named(it.name.replace(Regex("\\.pdf$", RegexOption.IGNORE_CASE), ""), it.bytes) }
+  var cur = files.map { it.renamed(it.name.replace(Regex("\\.pdf$", RegexOption.IGNORE_CASE), "")) }
   for (step in steps) {
     val t = toolById(step.op) ?: fail(str(R.string.tools_err_step_gone))
     val opts = JsonObject(step.opts + (t.step?.fixed ?: NoOpts))

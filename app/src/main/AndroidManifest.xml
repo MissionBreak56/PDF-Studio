@@ -25,7 +25,9 @@
   <!-- Predictive back is off: on some phones (Vivo Funtouch OS 14) the system commits back while the finger is still
        down during the in-app animation. Off, back fires on release like any app. -->
   <application
-    android:allowBackup="true"
+    android:allowBackup="false"
+    android:fullBackupContent="@xml/backup_rules"
+    android:dataExtractionRules="@xml/data_extraction_rules"
     android:icon="@mipmap/ic_launcher"
     android:roundIcon="@mipmap/ic_launcher_round"
     android:label="@string/app_name"

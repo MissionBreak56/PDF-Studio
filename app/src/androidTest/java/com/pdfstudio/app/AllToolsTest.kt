@@ -381,4 +381,36 @@ class AllToolsTest {
     assertThrows(UserError::class.java) { run("compress", opts("quality" to "60"), ByteArray(0)) }
     assertThrows(UserError::class.java) { run("scan", NoOpts, sample()) }
   }
+
+  @Test fun diskInputsMergeAndZip() {
+    val dir = File(appContext.cacheDir, "disk-input-test").apply { mkdirs() }
+    try {
+      val a = File(dir, "a.pdf").apply { writeBytes(sample(listOf("First"), rich = false)) }
+      val b = File(dir, "b.pdf").apply { writeBytes(sample(listOf("Second"), rich = false)) }
+      val inputs = listOf(Named("same.pdf", a), Named("same.pdf", b))
+      val merged = merge(inputs)
+      assertEquals(2, pages(merged))
+      assertTrue(text(merged, 0).contains("First"))
+      assertTrue(text(merged, 1).contains("Second"))
+      val entries = ZipInputStream(zipFiles(inputs).inputStream()).use { zip ->
+        buildList { while (true) { val entry = zip.nextEntry ?: break; add(entry.name to zip.readBytes()) } }
+      }
+      assertEquals(listOf("same.pdf", "2-same.pdf"), entries.map { it.first })
+      assertTrue(entries[0].second.contentEquals(a.readBytes()))
+      assertTrue(entries[1].second.contentEquals(b.readBytes()))
+    } finally { dir.deleteRecursively() }
+  }
+
+  @Test fun savedReplacementPreservesOriginalOnFailure() {
+    val destination = File(rootFolder(), "atomic-test-${System.nanoTime()}.pdf")
+    val source = File(appContext.cacheDir, "atomic-test-${System.nanoTime()}.pdf")
+    try {
+      destination.writeText("original")
+      assertThrows(Exception::class.java) { replaceSavedFile(source, destination) }
+      assertEquals("original", destination.readText())
+      source.writeText("updated")
+      replaceSavedFile(source, destination)
+      assertEquals("updated", destination.readText())
+    } finally { destination.delete(); source.delete() }
+  }
 }
