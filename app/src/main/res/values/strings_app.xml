@@ -68,9 +68,24 @@
   <string name="app_home_pin_top">Fixar %1$s no topo</string>
 
   <string name="app_settings_title">Configurações</string>
-  <string name="app_settings_download">Baixar %1$s do GitHub</string>
-  <string name="app_settings_update_title">Atualização disponível · %1$s</string>
-  <string name="app_settings_update_message">Você tem a %1$s. Toque para obter a nova versão no GitHub.</string>
+  <string name="app_settings_updates">Atualizações</string>
+  <string name="app_settings_current_version">Versão instalada: %1$s</string>
+  <string name="app_settings_update_available">A versão %1$s está disponível.</string>
+  <string name="app_settings_update_check">Verificar atualizações</string>
+  <string name="app_settings_update_checking">Verificando…</string>
+  <string name="app_settings_update_download_install">Baixar e instalar</string>
+  <string name="app_settings_update_downloading">Baixando…</string>
+  <string name="app_settings_update_install">Instalar atualização</string>
+  <string name="app_settings_update_status_idle">Toque para verificar se existe uma versão mais recente.</string>
+  <string name="app_settings_update_status_checking">Consultando a release mais recente do GitHub…</string>
+  <string name="app_settings_update_status_available">Uma nova versão está pronta para baixar.</string>
+  <string name="app_settings_update_status_up_to_date">O PDF Studio já está atualizado.</string>
+  <string name="app_settings_update_status_unsupported">A release mais nova não contém APK compatível com este aparelho.</string>
+  <string name="app_settings_update_status_downloading">Baixando… %1$d%%</string>
+  <string name="app_settings_update_status_ready">APK baixado e validado. Toque em Instalar atualização.</string>
+  <string name="app_settings_update_status_permission">Ative “Permitir desta fonte” nas configurações do Android e volte para instalar.</string>
+  <string name="app_settings_update_status_installer">O instalador do Android foi aberto. Confirme a instalação para concluir.</string>
+  <string name="app_settings_update_status_error">Não foi possível atualizar: %1$s</string>
   <string name="app_settings_wallpaper">Cores do papel de parede</string>
   <string name="app_settings_wallpaper_sub">Usa as cores do seu papel de parede em vez de Tangerina e Cereja Negra.</string>
   <string name="app_settings_storage">Armazenamento</string>

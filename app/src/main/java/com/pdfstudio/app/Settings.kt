@@ -6,19 +6,20 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
 import java.util.Locale
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,10 +27,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 @Composable
 fun SettingsTab() {
@@ -43,24 +42,70 @@ fun SettingsTab() {
   val files = settingsData.first
   val version = settingsData.second
   var clearConfirm by remember { mutableStateOf(false) }
+  val updateScope = rememberCoroutineScope()
+  LaunchedEffect(Unit) { Updates.check() }
 
   LazyScreen {
     item(key = "settings-header") { LargeTitle(stringResource(R.string.app_settings_title)) }
 
-    Updates.latest?.let { (tag, url) ->
-      item(key = "settings-update") {
-        val shape = RoundedCornerShape(Radius.group)
-        Row(
-          Modifier.padding(bottom = 6.dp).fillMaxWidth().tap(shape = shape, scaleTo = 0.98f, label = stringResource(R.string.app_settings_download, tag)) { openUrl(url) }
-            .background(c.accentSoft, shape).padding(16.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Icon(I.downloadOutline, 24.dp, c.accentInk)
-          Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-            T(stringResource(R.string.app_settings_update_title, tag), Type.bold, c.accentInk)
-            T(stringResource(R.string.app_settings_update_message, version), Type.small, c.accentInk.copy(alpha = 0.8f))
+    item(key = "settings-updates") {
+      Column {
+        GroupLabel(stringResource(R.string.app_settings_updates))
+        Group {
+          val update = Updates.latest
+          val busy = Updates.phase == UpdatePhase.Checking || Updates.phase == UpdatePhase.Downloading
+          val label = when {
+            busy && Updates.phase == UpdatePhase.Checking -> stringResource(R.string.app_settings_update_checking)
+            busy -> stringResource(R.string.app_settings_update_downloading)
+            Updates.readyToInstall -> stringResource(R.string.app_settings_update_install)
+            update != null -> stringResource(R.string.app_settings_update_download_install)
+            else -> stringResource(R.string.app_settings_update_check)
           }
-          Icon(I.openInNew, 18.dp, c.accentInk)
+          Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            T(stringResource(R.string.app_settings_current_version, version), Type.small, c.sub)
+            if (update != null) {
+              T(stringResource(R.string.app_settings_update_available, update.tag), Type.body, c.ink)
+              T(update.asset.name, Type.small, c.sub)
+              if (update.notes.isNotBlank()) T(update.notes.take(240), Type.small, c.sub, maxLines = 4)
+            }
+            val status = when (Updates.phase) {
+              UpdatePhase.Idle -> stringResource(R.string.app_settings_update_status_idle)
+              UpdatePhase.Checking -> stringResource(R.string.app_settings_update_status_checking)
+              UpdatePhase.Available -> stringResource(R.string.app_settings_update_status_available)
+              UpdatePhase.UpToDate -> stringResource(R.string.app_settings_update_status_up_to_date)
+              UpdatePhase.Unsupported -> stringResource(R.string.app_settings_update_status_unsupported)
+              UpdatePhase.Downloading -> stringResource(R.string.app_settings_update_status_downloading, Updates.progress)
+              UpdatePhase.ReadyToInstall -> stringResource(R.string.app_settings_update_status_ready)
+              UpdatePhase.PermissionRequired -> stringResource(R.string.app_settings_update_status_permission)
+              UpdatePhase.InstallerLaunched -> stringResource(R.string.app_settings_update_status_installer)
+              UpdatePhase.Error -> stringResource(R.string.app_settings_update_status_error, Updates.lastError.orEmpty())
+            }
+            T(status, Type.small, c.sub)
+            if (Updates.phase == UpdatePhase.Downloading) {
+              LinearProgressIndicator(
+                progress = { (Updates.progress / 100f).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth(),
+                color = c.accent,
+                trackColor = c.sunken,
+              )
+            }
+            Btn(
+              label,
+              Modifier.fillMaxWidth(),
+              icon = if (Updates.readyToInstall || update != null) I.downloadOutline else I.sync,
+              busy = busy,
+              enabled = !busy,
+            ) {
+              when {
+                Updates.readyToInstall -> Updates.install()
+                update != null -> updateScope.launch {
+                  Updates.download()
+                  if (Updates.readyToInstall) Updates.install()
+                }
+                else -> updateScope.launch { Updates.check(force = true) }
+              }
+            }
+          }
         }
       }
     }
@@ -137,43 +182,4 @@ object AppLanguage {
     }
     return base.createConfigurationContext(configuration)
   }
-}
-
-// A newer release on GitHub: checked once per launch with one request to GitHub's public API (no account, nothing
-// about the user sent). `latest` is set only when that release is newer than this build.
-object Updates {
-  var latest by mutableStateOf<Pair<String, String>?>(null) // tag, release page
-    private set
-  var checked by mutableStateOf(false)
-    private set
-
-  suspend fun check() {
-    if (checked) return
-    val found = withContext(Dispatchers.IO) {
-      runCatching {
-        val conn = URL("https://api.github.com/repos/${Star.ACCOUNT}/PDF-Studio/releases/latest").openConnection() as HttpURLConnection
-        conn.connectTimeout = 8000
-        conn.readTimeout = 8000
-        conn.setRequestProperty("Accept", "application/vnd.github+json")
-        try { JSONObject(conn.inputStream.bufferedReader().use { it.readText() }) } finally { conn.disconnect() }
-      }.getOrNull()
-    } ?: return // offline or rate-limited: try again next launch
-    val current = runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: return
-    val tag = found.optString("tag_name")
-    if (isNewer(tag, current)) latest = tag to found.optString("html_url", "${Star.REPO}/releases")
-    checked = true
-  }
-}
-
-/** "v2.2.0" against "2.1.0": numeric part by part, a missing part counts as 0, a "v" prefix is ignored. */
-fun isNewer(tag: String, current: String): Boolean {
-  fun parts(s: String) = s.trim().trimStart('v', 'V').substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
-  val a = parts(tag)
-  val b = parts(current)
-  for (i in 0 until maxOf(a.size, b.size)) {
-    val x = a.getOrElse(i) { 0 }
-    val y = b.getOrElse(i) { 0 }
-    if (x != y) return x > y
-  }
-  return false
 }

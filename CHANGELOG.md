@@ -12,6 +12,14 @@ O formato segue a convenção Keep a Changelog. As versões usam a numeração S
 - Geometria do scanner migrada para o OpenCV 5.1.
 - Atualização das bibliotecas kotlinx serialization (1.13.0) e coroutines (1.11.0).
 
+### Adicionado
+- Atualizador integrado às Configurações, com consulta às releases do GitHub e seleção automática do APK pela arquitetura.
+- Download dentro do aplicativo com progresso e validação SHA-256 antes da instalação.
+
+### Segurança
+- O APK é validado pelo identificador do pacote, versão e integridade antes de abrir o instalador do Android.
+- A instalação usa o fluxo oficial do Android e exige confirmação do usuário.
+
 ## [3.0.3]
 
 ### Alterado

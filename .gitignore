@@ -29,3 +29,6 @@ keystore.properties
 # Local helper scripts (Play assets, policy page) stay on this machine
 /scripts/
 /store-screenshots/*.py
+
+# Local signing material and encoded private key; never commit
+/signing/
