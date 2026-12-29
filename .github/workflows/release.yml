@@ -61,6 +61,11 @@ jobs:
           ORG_GRADLE_PROJECT_PDF_TOOLS_UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
         run: ./gradlew :app:assembleRelease -PallAbis
 
+      - name: Generate SHA-256 checksums
+        run: |
+          cd app/build/outputs/apk/release
+          sha256sum *.apk > SHA256SUMS.txt
+
       - name: Preparar notas da release em português
         run: |
           python3 - "$GITHUB_REF_NAME" <<'PY'
@@ -79,9 +84,20 @@ jobs:
           (Path(os.environ["RUNNER_TEMP"]) / "release-notes.md").write_text(notes, encoding="utf-8")
           PY
 
-      - name: Publish the release
+      - name: Publish or update the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" app/build/outputs/apk/release/*.apk \
-            --title "PDF Studio $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/release-notes.md" --verify-tag
+          release_tag="$GITHUB_REF_NAME"
+          apk_dir="app/build/outputs/apk/release"
+          assets=("$apk_dir"/*.apk "$apk_dir/SHA256SUMS.txt")
+
+          # A tag may already have a release when a workflow is retried or assets
+          # are republished. Replace matching assets instead of failing on create.
+          if gh release view "$release_tag" >/dev/null 2>&1; then
+            gh release upload "$release_tag" "${assets[@]}" --clobber
+          else
+            gh release create "$release_tag" "${assets[@]}" \
+              --title "PDF Studio $release_tag" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" --verify-tag
+          fi
