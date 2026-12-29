@@ -9,6 +9,7 @@ import org.opencv.core.MatOfPoint2f
 import org.opencv.core.Point
 import org.opencv.core.Scalar
 import org.opencv.core.Size
+import org.opencv.geometry.Geometry
 import org.opencv.imgproc.Imgproc
 import kotlin.math.PI
 import kotlin.math.abs
@@ -74,18 +75,18 @@ object PageDetector {
     val hierarchy = Mat()
     try {
       Imgproc.findContours(contourInput, contours, hierarchy, Imgproc.RETR_LIST, Imgproc.CHAIN_APPROX_SIMPLE)
-      for (c in contours.sortedByDescending { Imgproc.contourArea(it) }.take(6)) {
+      for (c in contours.sortedByDescending { Geometry.contourArea(it) }.take(6)) {
         val idx = MatOfInt()
         val hull = MatOfPoint2f()
         try {
-          Imgproc.convexHull(c, idx)
+          Geometry.convexHull(c, idx)
           val pts = c.toArray()
           hull.fromArray(*idx.toArray().map { pts[it] }.toTypedArray())
-          val peri = Imgproc.arcLength(hull, true)
+          val peri = Geometry.arcLength(hull, true)
           for (eps in doubleArrayOf(0.02, 0.04, 0.07)) {
             val approx = MatOfPoint2f()
             try {
-              Imgproc.approxPolyDP(hull, approx, eps * peri, true)
+              Geometry.approxPolyDP(hull, approx, eps * peri, true)
               if (approx.total() == 4L) {
                 cands.add(approx.toArray())
                 break
@@ -271,7 +272,7 @@ object PageDetector {
         val points = MatOfPoint2f(*near.toTypedArray())
         val line = Mat()
         try {
-          Imgproc.fitLine(points, line, Imgproc.DIST_HUBER, 0.0, 0.01, 0.01)
+          Geometry.fitLine(points, line, Geometry.DIST_HUBER, 0.0, 0.01, 0.01)
           DoubleArray(4) { line.get(it, 0)[0] } // vx, vy, x0, y0
         } finally {
           points.release()

@@ -102,7 +102,7 @@ dependencies {
   implementation("androidx.camera:camera-lifecycle:$camerax")
   implementation("androidx.camera:camera-view:$camerax")
   implementation("com.google.guava:guava:33.8.0-android") // CameraX focus/metering completion type
-  implementation("org.opencv:opencv:4.12.0")
+  implementation("org.opencv:opencv:5.1.0")
   implementation("com.google.zxing:core:3.5.3")
 
   // PDF engine (Apache PDFBox ported to Android) and on-device OCR with the bundled Latin model.

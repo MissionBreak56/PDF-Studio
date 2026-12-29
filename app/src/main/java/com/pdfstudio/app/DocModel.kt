@@ -10,6 +10,7 @@ import org.opencv.core.Scalar
 import org.opencv.core.Size
 import org.opencv.dnn.Dnn
 import org.opencv.dnn.Net
+import org.opencv.geometry.Geometry
 import org.opencv.imgproc.Imgproc
 
 // DocAligner LC100 (DocsaidLab, Apache-2.0): a 1.2M-parameter network that outputs one heatmap per page corner.
@@ -48,8 +49,8 @@ object DocModel {
         val contour = MatOfPoint2f(*q)
         val convex = MatOfPoint(*q.map { Point(it.x * 1000, it.y * 1000) }.toTypedArray())
         try {
-          val area = Imgproc.contourArea(contour)
-          if (area < 0.05 || !Imgproc.isContourConvex(convex)) return null
+          val area = Geometry.contourArea(contour)
+          if (area < 0.05 || !Geometry.isContourConvex(convex)) return null
           return q
         } finally {
           contour.release()

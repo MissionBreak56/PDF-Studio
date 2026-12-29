@@ -18,6 +18,7 @@ import org.opencv.core.Point
 import org.opencv.core.Scalar
 import org.opencv.core.Size
 import org.opencv.imgcodecs.Imgcodecs
+import org.opencv.geometry.Geometry
 import org.opencv.imgproc.Imgproc
 import java.io.File
 import java.util.UUID
@@ -93,7 +94,7 @@ object DocVision {
     Imgproc.threshold(gray, ink, (paper - 35).coerceAtLeast(30).toDouble(), 255.0, Imgproc.THRESH_BINARY_INV)
     // Scanner dust and JPEG speckle mustn't hold a margin open.
     Imgproc.morphologyEx(ink, ink, Imgproc.MORPH_OPEN, Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(3.0, 3.0)))
-    val r = Imgproc.boundingRect(ink)
+    val r = Geometry.boundingRect(ink)
     gray.release()
     ink.release()
 
@@ -213,7 +214,7 @@ object DocVision {
     var transform: Mat? = null
     val out = Mat()
     try {
-      transform = Imgproc.getPerspectiveTransform(sourcePoints, targetPoints)
+      transform = Geometry.getPerspectiveTransform(sourcePoints, targetPoints)
       Imgproc.warpPerspective(src, out, transform!!, Size(outW, outH), Imgproc.INTER_LINEAR, Core.BORDER_REPLICATE)
       return out
     } catch (e: Exception) {
