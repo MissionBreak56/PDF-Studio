@@ -6,6 +6,12 @@ O formato segue a convenção Keep a Changelog. As versões usam a numeração S
 
 ## [Em desenvolvimento]
 
+## [3.0.4]
+
+### Alterado
+- Geometria do scanner migrada para o OpenCV 5.1.
+- Atualização das bibliotecas kotlinx serialization (1.13.0) e coroutines (1.11.0).
+
 ## [3.0.3]
 
 ### Alterado

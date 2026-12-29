@@ -15,8 +15,8 @@ android {
     applicationId = "com.pdfstudio.app"
     minSdk = 24
     targetSdk = 36
-    versionCode = 7
-    versionName = "3.0.3"
+    versionCode = 8
+    versionName = "3.0.4"
     // OpenCV ships a native lib per ABI; one keeps the APK small. `-PallAbis` builds per-ABI APKs plus a universal one.
     if (!project.hasProperty("allAbis")) ndk { abiFilters += (findProperty("testAbi") as String? ?: "arm64-v8a") }
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
