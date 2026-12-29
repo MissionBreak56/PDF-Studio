@@ -6,6 +6,17 @@ O formato segue a convenção Keep a Changelog. As versões usam a numeração S
 
 ## [Em desenvolvimento]
 
+## [3.0.5]
+
+### Adicionado
+- Atualizador integrado nas Configurações, com consulta às releases do GitHub e seleção do APK compatível com a arquitetura do dispositivo.
+- Download com progresso e verificação SHA-256 antes da instalação.
+
+### Segurança
+- Validação do identificador do pacote, da versão e da integridade do APK antes de abrir o instalador do Android.
+- Instalação pelo fluxo oficial do Android, com confirmação do usuário.
+
+
 ## [3.0.4]
 
 ### Alterado
