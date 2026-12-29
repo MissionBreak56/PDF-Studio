@@ -4,6 +4,17 @@
 
 Repositório oficial: https://github.com/MissionBreak56/PDF-Studio
 
+## Download
+
+A versão mais recente está na página de [releases](https://github.com/MissionBreak56/PDF-Studio/releases/latest).
+
+| Arquivo | Quando usar |
+| --- | --- |
+| `pdf-studio-<versão>-arm64-v8a.apk` | Maioria dos celulares atuais |
+| `pdf-studio-<versão>-armeabi-v7a.apk` | Aparelhos ARM de 32 bits |
+| `pdf-studio-<versão>-x86_64.apk` | Emuladores e dispositivos x86 |
+| `pdf-studio-<versão>-universal.apk` | Quando não souber a arquitetura (arquivo maior) |
+
 ## Sobre o aplicativo
 
 O PDF Studio reúne ferramentas de PDF e scanner de documentos em uma interface fixa em modo escuro e totalmente em português brasileiro. O processamento dos documentos acontece localmente no aparelho.
@@ -25,7 +36,7 @@ O PDF Studio reúne ferramentas de PDF e scanner de documentos em uma interface 
 
 - Nome: PDF Studio
 - Identificador Android: `com.pdfstudio.app`
-- Versão atual do código: `3.0.3`
+- Versão atual do código: `3.0.4`
 - Idioma: português brasileiro (PT-BR)
 - Aparência: modo escuro fixo
 - Android mínimo: 7.0 (API 24)
@@ -36,13 +47,19 @@ Os arquivos são processados no dispositivo e permanecem no armazenamento privad
 
 Use a opção **Salvar no dispositivo** para criar uma cópia em uma pasta escolhida, inclusive em Downloads. A exportação não substitui o arquivo original salvo no aplicativo.
 
+## Permissões
+
+- **Câmera:** digitalização de documentos.
+- **Internet:** consulta de atualizações.
+- **Acesso a todos os arquivos:** gerenciamento dos arquivos do telefone, em versões do Android que oferecem essa permissão.
+
 ## Tecnologias
 
 - Kotlin e Jetpack Compose com Material 3.
 - AndroidX Navigation e componentes AndroidX.
 - PdfBox-Android e Android PdfRenderer para operações com PDF.
 - Jetpack PDF para visualização compatível.
-- CameraX e OpenCV para digitalização e detecção de páginas.
+- CameraX e OpenCV 5.1 para digitalização e detecção de páginas.
 - ML Kit Text Recognition para OCR local.
 - ZXing para leitura de códigos QR.
 
@@ -65,7 +82,9 @@ O APK de depuração fica em `app/build/outputs/apk/debug/`. A opção `-PsideBy
 
 ## Automação do repositório
 
-O GitHub Actions executa validação do Gradle Wrapper, testes unitários, compilação Kotlin e geração de APK de depuração em alterações enviadas à branch `main` e em pull requests. O APK de CI fica disponível como artefato por 14 dias.
+O GitHub Actions executa validação do Gradle Wrapper, testes unitários, testes instrumentados em emulador, compilação Kotlin e geração dos APKs otimizado e de depuração em alterações enviadas à branch `main` e em pull requests. O APK de CI fica disponível como artefato por 14 dias.
+
+Uma tag `v<versão>`, igual ao `versionName`, gera os APKs assinados e publica a release. São necessárias as notas da versão no `CHANGELOG.md` e os secrets `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_STORE_PASSWORD`, `UPLOAD_KEY_ALIAS` e `UPLOAD_KEY_PASSWORD`.
 
 O Dependabot verifica semanalmente atualizações das dependências Gradle e das GitHub Actions.
 
