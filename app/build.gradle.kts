@@ -93,7 +93,7 @@ dependencies {
   implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.2")
   implementation("androidx.exifinterface:exifinterface:1.4.2")
   implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
-  implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+  implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 
   // Scanner: camera, page detection and filters (OpenCV + the bundled DocAligner model), QR codes.
   val camerax = "1.6.0"
