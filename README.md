@@ -6,14 +6,20 @@ Repositório oficial: https://github.com/MissionBreak56/PDF-Studio
 
 ## Download
 
-A versão mais recente está na página de [releases](https://github.com/MissionBreak56/PDF-Studio/releases/latest).
+**Versão atual: 3.0.5** (versionCode 9). Baixe a versão mais recente na página de [releases](https://github.com/MissionBreak56/PDF-Studio/releases/latest).
 
 | Arquivo | Quando usar |
 | --- | --- |
-| `pdf-studio-<versão>-arm64-v8a.apk` | Maioria dos celulares atuais |
-| `pdf-studio-<versão>-armeabi-v7a.apk` | Aparelhos ARM de 32 bits |
-| `pdf-studio-<versão>-x86_64.apk` | Emuladores e dispositivos x86 |
-| `pdf-studio-<versão>-universal.apk` | Quando não souber a arquitetura (arquivo maior) |
+| `app-arm64-v8a-release.apk` | Maioria dos celulares Android atuais com processador ARM de 64 bits |
+| `app-armeabi-v7a-release.apk` | Aparelhos ARM de 32 bits |
+| `app-x86_64-release.apk` | Emuladores e dispositivos x86 de 64 bits |
+| `app-universal-release.apk` | Compatibilidade com as arquiteturas incluídas; arquivo maior |
+
+A release também disponibiliza `SHA256SUMS.txt`, com os hashes SHA-256 para conferir a integridade dos APKs. Se não souber qual arquitetura escolher, use o APK universal.
+
+### Atualização pelo aplicativo
+
+O atualizador integrado, disponível em **Configurações**, consulta as releases oficiais do GitHub e identifica o APK compatível com a arquitetura do aparelho. O download apresenta o progresso e o arquivo é verificado por SHA-256, pelo identificador do pacote e pela versão antes de abrir o instalador oficial do Android. A instalação exige confirmação do usuário.
 
 ## Sobre o aplicativo
 
@@ -36,21 +42,22 @@ O PDF Studio reúne ferramentas de PDF e scanner de documentos em uma interface 
 
 - Nome: PDF Studio
 - Identificador Android: `com.pdfstudio.app`
-- Versão atual do código: `3.0.4`
+- Versão atual: `3.0.5`
+- Version code: `9`
 - Idioma: português brasileiro (PT-BR)
 - Aparência: modo escuro fixo
 - Android mínimo: 7.0 (API 24)
 
 ## Privacidade
 
-Os arquivos são processados no dispositivo e permanecem no armazenamento privado do aplicativo até que o usuário escolha exportá-los ou compartilhá-los. O aplicativo não exige cadastro e não inclui publicidade ou analytics. A conexão com a internet é usada para consultar informações de atualização no repositório oficial.
+Os arquivos são processados no dispositivo e permanecem no armazenamento privado do aplicativo até que o usuário escolha exportá-los ou compartilhá-los. O aplicativo não exige cadastro e não inclui publicidade ou analytics. A conexão com a internet é usada para consultar informações de atualização e baixar versões solicitadas pelo usuário a partir das releases oficiais.
 
 Use a opção **Salvar no dispositivo** para criar uma cópia em uma pasta escolhida, inclusive em Downloads. A exportação não substitui o arquivo original salvo no aplicativo.
 
 ## Permissões
 
 - **Câmera:** digitalização de documentos.
-- **Internet:** consulta de atualizações.
+- **Internet:** consulta e download de atualizações.
 - **Acesso a todos os arquivos:** gerenciamento dos arquivos do telefone, em versões do Android que oferecem essa permissão.
 
 ## Tecnologias
@@ -74,17 +81,23 @@ Requisitos: JDK 17, Android SDK e Android Studio (opcional). O projeto usa Gradl
 # Testes unitários
 ./gradlew :app:testReleaseUnitTest
 
+# APK release para a arquitetura padrão (arm64-v8a)
+./gradlew :app:assembleRelease
+
+# APKs separados por ABI e APK universal
+./gradlew :app:assembleRelease -PallAbis
+
 # Testes instrumentados em um dispositivo conectado
 ./gradlew :app:connectedDebugAndroidTest -PsideBySide
 ```
 
-O APK de depuração fica em `app/build/outputs/apk/debug/`. A opção `-PsideBySide` instala a versão de teste separadamente para evitar sobrescrever os dados da instalação principal.
+O APK de depuração fica em `app/build/outputs/apk/debug/`. Os APKs release ficam em `app/build/outputs/apk/release/`. A opção `-PsideBySide` instala a versão de teste separadamente para evitar sobrescrever os dados da instalação principal.
 
 ## Automação do repositório
 
 O GitHub Actions executa validação do Gradle Wrapper, testes unitários, testes instrumentados em emulador, compilação Kotlin e geração dos APKs otimizado e de depuração em alterações enviadas à branch `main` e em pull requests. O APK de CI fica disponível como artefato por 14 dias.
 
-Uma tag `v<versão>`, igual ao `versionName`, gera os APKs assinados e publica a release. São necessárias as notas da versão no `CHANGELOG.md` e os secrets `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_STORE_PASSWORD`, `UPLOAD_KEY_ALIAS` e `UPLOAD_KEY_PASSWORD`.
+Uma tag `v<versão>`, igual ao `versionName`, aciona o workflow de release. Ele restaura a chave de assinatura por meio dos secrets do repositório, compila os APKs por ABI e o universal e publica os arquivos junto às notas extraídas do `CHANGELOG.md`. São necessários os secrets `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_STORE_PASSWORD`, `UPLOAD_KEY_ALIAS` e `UPLOAD_KEY_PASSWORD`.
 
 O Dependabot verifica semanalmente atualizações das dependências Gradle e das GitHub Actions.
 
