@@ -65,9 +65,10 @@ object Updates {
           val item = assetsJson.optJSONObject(i) ?: continue
           val name = item.optString("name")
           val url = item.optString("browser_download_url")
-          val digest = item.optString("digest")
-          if (name.endsWith(".apk", true) && url.startsWith("https://github.com/") && digest.startsWith("sha256:")) {
-            add(UpdateAsset(name, url, digest, item.optLong("size", -1L)))
+          val digest = parseSha256Digest(item.optString("digest")) ?: continue
+          val size = item.optLong("size", -1L)
+          if (name.endsWith(".apk", true) && isTrustedReleaseAssetUrl(url) && isAcceptableApkSize(size, maxApkBytes)) {
+            add(UpdateAsset(name, url, "sha256:$digest", size))
           }
         }
       }
@@ -212,25 +213,50 @@ object Updates {
   @Suppress("DEPRECATION")
   private fun versionCode(info: PackageInfo): Long =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
-
-  private fun sha256(file: File): String {
-    val digest = MessageDigest.getInstance("SHA-256")
-    file.inputStream().buffered().use { input ->
-      val buffer = ByteArray(64 * 1024)
-      while (true) {
-        val count = input.read(buffer)
-        if (count < 0) break
-        digest.update(buffer, 0, count)
-      }
-    }
-    return digest.digest().joinToString("") { "%02x".format(it) }
-  }
 }
+
+internal fun sha256(file: File): String {
+  val digest = MessageDigest.getInstance("SHA-256")
+  file.inputStream().buffered().use { input ->
+    val buffer = ByteArray(64 * 1024)
+    while (true) {
+      val count = input.read(buffer)
+      if (count < 0) break
+      digest.update(buffer, 0, count)
+    }
+  }
+  return digest.digest().joinToString("") { "%02x".format(it) }
+}
+
+internal fun parseSha256Digest(value: String): String? {
+  val digest = value.removePrefix("sha256:")
+  return digest.takeIf { value.startsWith("sha256:") && it.matches(Regex("[0-9a-fA-F]{64}")) }
+}
+
+internal fun isTrustedReleaseAssetUrl(value: String): Boolean = try {
+  val uri = java.net.URI(value)
+  uri.scheme.equals("https", ignoreCase = true) &&
+    uri.host.equals("github.com", ignoreCase = true) &&
+    uri.rawUserInfo == null &&
+    uri.port == -1 &&
+    uri.path.startsWith("/")
+} catch (_: Exception) {
+  false
+}
+
+internal fun isAcceptableApkSize(size: Long, maximum: Long): Boolean = size in 1..maximum
+
 fun selectApkAsset(abis: List<String>, assets: List<UpdateAsset>): UpdateAsset? {
   for (abi in abis) {
-    assets.firstOrNull { it.name.endsWith("-$abi.apk", ignoreCase = true) }?.let { return it }
+    assets.firstOrNull {
+      it.name.endsWith("-$abi.apk", ignoreCase = true) ||
+        it.name.endsWith("-$abi-release.apk", ignoreCase = true)
+    }?.let { return it }
   }
-  return assets.firstOrNull { it.name.endsWith("-universal.apk", ignoreCase = true) }
+  return assets.firstOrNull {
+    it.name.endsWith("-universal.apk", ignoreCase = true) ||
+      it.name.endsWith("-universal-release.apk", ignoreCase = true)
+  }
 }
 
 /** Compara versões numéricas, ignorando o prefixo v e sufixos de pré-lançamento. */

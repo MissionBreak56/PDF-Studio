@@ -59,6 +59,18 @@ Este roteiro complementa os testes automatizados. A validação deve ser feita e
 - [ ] Executar OCR em uma página com texto legível.
 - [ ] Conferir o texto reconhecido e a possibilidade de copiá-lo.
 
+### Atualizador integrado
+
+- [ ] Consultar atualizações com conexão disponível e confirmar a identificação da versão mais recente.
+- [ ] Confirmar que o APK selecionado corresponde à arquitetura do aparelho ou usa o universal como alternativa.
+- [ ] Iniciar o download e verificar se o progresso chega a 100%.
+- [ ] Interromper a conexão durante o download e confirmar que o arquivo parcial é descartado e uma nova tentativa funciona.
+- [ ] Confirmar que um APK com hash SHA-256 incorreto é rejeitado.
+- [ ] Confirmar que um APK inválido, de outro pacote ou com versão incompatível não é instalado.
+- [ ] Confirmar que o Android solicita autorização para instalar apps desta origem quando necessário.
+- [ ] Confirmar que o instalador oficial do Android é aberto e exige aprovação explícita.
+- [ ] Confirmar que cancelar a instalação mantém a versão atual e os documentos do usuário.
+
 ### Robustez e recuperação
 
 - [ ] Repetir operações após alternar para outro aplicativo e retornar.
